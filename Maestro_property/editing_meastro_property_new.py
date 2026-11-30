@@ -12,6 +12,9 @@ Maestro property editing for aligned enantiomer structures.
     - s_user_group: group token + InChI hash from the aligned filename
     - s_user_previous_category: ``category_manual_check`` for matching
         instance ids in the manual-curation table, or ``new_entries``
+    - s_user_EDIAm: EDIAm from ``Data/EDIA_analysis/user_id_ediam.csv`` for
+        each ligand in ``s_user_ID``. An entry whose title is only a PDB code
+        is left empty. Run ``EDIA_analysis/lookup_edia_scores.py`` before this script.
 """
 
 from __future__ import annotations
@@ -33,6 +36,8 @@ import paths
 
 _PREVIOUS_CATEGORY_KEY = "s_user_previous_category"
 _NEW_ENTRIES_CATEGORY = "new_entries"
+_EDIAM_KEY = "s_user_EDIAm"
+_NO_EDIA_ROW = "no matching ligand"
 
 
 @dataclass(frozen=True)
@@ -321,6 +326,60 @@ def _attach_previous_category(
     return annotated
 
 
+def load_ediam_by_user_id(lookup_file: Path) -> dict[str, str]:
+    """Load ``user_id -> EDIAm`` written by ``lookup_edia_scores.py``."""
+    if not lookup_file.is_file():
+        raise FileNotFoundError(
+            f"EDIA lookup table not found: {lookup_file}. "
+            "Run EDIA_analysis/lookup_edia_scores.py first."
+        )
+    lookup: dict[str, str] = {}
+    with lookup_file.open(encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle)
+        for row in reader:
+            user_id = (row.get("user_id") or "").strip()
+            if not user_id:
+                continue
+            lookup[user_id] = (row.get("EDIAm") or "").strip() or _NO_EDIA_ROW
+    return lookup
+
+
+def ediam_for_user_ids(user_id_literal: str, ediam_by_user_id: dict[str, str]) -> str:
+    """EDIAm list aligned with the instance ids in ``s_user_ID``."""
+    try:
+        parsed = ast.literal_eval(user_id_literal)
+    except (SyntaxError, ValueError):
+        return str([])
+    if not isinstance(parsed, list):
+        return str([])
+    values: list[str] = []
+    for item in parsed:
+        user_id = str(item)
+        ediam = ediam_by_user_id.get(user_id)
+        if ediam is None:
+            print(f"[WARNING] No EDIAm row for {user_id}")
+            ediam = _NO_EDIA_ROW
+        values.append(ediam)
+    return str(values)
+
+
+def title_is_pdb_code(title: str) -> bool:
+    """True when ``structure.title`` is only a PDB code, such as ``4TYB``."""
+    title = str(title).strip()
+    return len(title) == 4 and title.isalnum() and title.isupper()
+
+
+def _attach_ediam(
+    outputs: list[tuple[str, dict[str, str]]],
+    ediam_by_user_id: dict[str, str],
+) -> list[tuple[str, dict[str, str]]]:
+    annotated: list[tuple[str, dict[str, str]]] = []
+    for stem, props in outputs:
+        props[_EDIAM_KEY] = ediam_for_user_ids(props["s_user_ID"], ediam_by_user_id)
+        annotated.append((stem, props))
+    return annotated
+
+
 def build_property_values(
     identity: StructureIdentity,
     ids_by_group: dict[GroupStructureKey, list[str]],
@@ -529,6 +588,7 @@ def property_outputs_for_structure(
     aligned_dir: Path | None = None,
     props_by_stem: dict[str, dict[str, str]] | None = None,
     category_by_id: dict[str, str] | None = None,
+    ediam_by_user_id: dict[str, str] | None = None,
 ) -> list[tuple[str, dict[str, str]]]:
     """
     Maestro properties to write for one input MAE.
@@ -560,9 +620,11 @@ def property_outputs_for_structure(
                 cached,
                 ids_by_group,
             )
-    if category_by_id is None:
-        return outputs
-    return _attach_previous_category(outputs, category_by_id)
+    if category_by_id is not None:
+        outputs = _attach_previous_category(outputs, category_by_id)
+    if ediam_by_user_id is not None:
+        outputs = _attach_ediam(outputs, ediam_by_user_id)
+    return outputs
 
 
 def compute_properties_for_stem(
@@ -572,6 +634,7 @@ def compute_properties_for_stem(
     aligned_dir: Path | None = None,
     props_by_stem: dict[str, dict[str, str]] | None = None,
     category_by_id: dict[str, str] | None = None,
+    ediam_by_user_id: dict[str, str] | None = None,
 ) -> dict[str, str] | None:
     """
     Properties for one output that keeps the input stem.
@@ -588,6 +651,7 @@ def compute_properties_for_stem(
         aligned_dir=aligned_dir,
         props_by_stem=props_by_stem,
         category_by_id=category_by_id,
+        ediam_by_user_id=ediam_by_user_id,
     )
     if len(outputs) == 1 and outputs[0][0] == structure_name:
         return outputs[0][1]
@@ -664,6 +728,7 @@ def edit_mae_properties(
     aligned_dir: Path,
     ids_by_group: dict[GroupStructureKey, list[str]],
     category_by_id: dict[str, str],
+    ediam_by_user_id: dict[str, str],
 ) -> tuple[int, int]:
     structure = _require_structure_module()
     edited_dir.mkdir(parents=True, exist_ok=True)
@@ -681,6 +746,7 @@ def edit_mae_properties(
             mae_path.stem,
             ids_by_group,
             category_by_id=category_by_id,
+            ediam_by_user_id=ediam_by_user_id,
         )
         if props is not None:
             props_by_stem[mae_path.stem] = props
@@ -713,6 +779,7 @@ def edit_mae_properties(
                 aligned_dir=aligned_dir,
                 props_by_stem=props_by_stem,
                 category_by_id=category_by_id,
+                ediam_by_user_id=ediam_by_user_id,
             )
 
             if not outputs:
@@ -727,7 +794,10 @@ def edit_mae_properties(
                 file_writer = structure.StructureWriter(str(out_path))
                 for st in structures:
                     for key, value in props.items():
-                        st.property[key] = value
+                        if key == _EDIAM_KEY and title_is_pdb_code(st.title):
+                            st.property[key] = ""
+                        else:
+                            st.property[key] = value
                     file_writer.append(st)
                     writer.append(st)
                     edited_count += 1
@@ -746,6 +816,7 @@ def run(
     unassigned_log: Path,
     paired_enantiomers_dir: Path,
     previous_category_file: Path,
+    edia_lookup: Path,
     schrodinger: str,
     overwrite: bool = False,
     skip_convert: bool = False,
@@ -764,6 +835,8 @@ def run(
         f"Loaded previous categories for {len(category_by_id)} instance id(s) "
         f"from {previous_category_file}"
     )
+    ediam_by_user_id = load_ediam_by_user_id(edia_lookup)
+    print(f"Loaded EDIAm for {len(ediam_by_user_id)} user id(s) from {edia_lookup}")
 
     if skip_convert:
         converted_files = sorted(converted_dir.glob("*.mae"))
@@ -795,6 +868,7 @@ def run(
         aligned_dir=aligned_dir,
         ids_by_group=ids_by_group,
         category_by_id=category_by_id,
+        ediam_by_user_id=ediam_by_user_id,
     )
     print(f"Assigned user properties to {edited_count} structure(s)")
     if skipped_count:
@@ -859,6 +933,15 @@ def main() -> None:
         ),
     )
     parser.add_argument(
+        "--edia-lookup",
+        type=Path,
+        default=Path(paths.EDIA_USER_ID_TABLE),
+        help=(
+            "CSV of user_id and EDIAm written by EDIA_analysis/lookup_edia_scores.py "
+            "(default: Data/EDIA_analysis/user_id_ediam.csv)."
+        ),
+    )
+    parser.add_argument(
         "--schrodinger",
         type=str,
         default=os.environ.get("SCHRODINGER", ""),
@@ -889,6 +972,7 @@ def main() -> None:
         unassigned_log=args.unassigned_log,
         paired_enantiomers_dir=args.paired_enantiomers_dir,
         previous_category_file=args.previous_category_csv,
+        edia_lookup=args.edia_lookup,
         schrodinger=args.schrodinger,
         overwrite=args.overwrite,
         skip_convert=args.skip_convert,

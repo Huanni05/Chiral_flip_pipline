@@ -30,6 +30,10 @@ DB_IDS_WITH_M_LAYER = os.path.join(DATA_DIR, "db_ids_with_m_layer.txt")
 FILTERED_ENANTIOMER_WITH_UNIPROT_TXT = os.path.join(
     DATA_DIR, "chiral_classification_results", "filtered_enantiomer_with_uniprot_new.txt"
 )
+EDIA_STRUCTURE_SCORES_DIR = os.path.join(
+    BASE_DIR, "EDIA_analysis", "edia_outputs", "structure_scores"
+)
+EDIA_USER_ID_TABLE = os.path.join(BASE_DIR, "EDIA_analysis", "user_id_ediam.csv")
 PREVIOUS_CATEGORY_CSV = (
     "/data/local/Pro_2_enantiomers/Data_ready_to_zip/Data_set/"
     "Manual_curation_categories_include_invalid_groups.csv"

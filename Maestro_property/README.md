@@ -2,7 +2,7 @@
 
 Convert aligned receptor PDBs to Maestro `.mae` format and assign user properties for downstream visualization and analysis.
 
-**Prerequisite:** aligned structures from [Alignment](../Alignment/README.md) (step 2.3) and the paired-enantiomer group CSVs written by that stage.
+**Prerequisite:** aligned structures from [Alignment](../Alignment/README.md) (step 2.3), the paired-enantiomer group CSVs written by that stage, and `Data/EDIA_analysis/user_id_ediam.csv` from [`lookup_edia_scores.py`](../EDIA_analysis/lookup_edia_scores.py).
 
 ---
 
@@ -10,7 +10,8 @@ Convert aligned receptor PDBs to Maestro `.mae` format and assign user propertie
 
 | Step | Script | Input | Output |
 |------|--------|-------|--------|
-| 5 | [`editing_meastro_property_new.py`](editing_meastro_property_new.py) | Aligned PDBs + paired-enantiomer group CSVs | MAE files with user properties |
+| 4b | [`lookup_edia_scores.py`](../EDIA_analysis/lookup_edia_scores.py) | Paired-enantiomer group CSVs + structure-score CSVs | `Data/EDIA_analysis/user_id_ediam.csv` |
+| 5 | [`editing_meastro_property_new.py`](editing_meastro_property_new.py) | Aligned PDBs + paired-enantiomer group CSVs + EDIA table | MAE files with user properties |
 
 This script does not use `run_maestro_property.sh`. That shell script only launches the older pocket-CSV editor, [`editing_meastro_property.py`](editing_meastro_property.py).
 
@@ -26,6 +27,7 @@ This script does not use `run_maestro_property.sh`. That shell script only launc
 | `s_user_ID` | `{uniprot_id}_{identifier}_{m_layer}` from the group CSV rows that match this structure's group, PDB id, and chain. Several ligands on that chain are stored as a list. | `['F2QVG4_2w1p_BOG_A_1274_m1', ...]` |
 | `s_user_group` | Group token + InChI hash from the aligned filename | `{'g000001_b55a025257'}` |
 | `s_user_previous_category` | `category_manual_check` from the manual-curation table when any instance id in `s_user_ID` is listed there. Ids absent from the table are ignored. If none match, the value is `new_entries`. | `1.1` |
+| `s_user_EDIAm` | `EDIAm` from `Data/EDIA_analysis/user_id_ediam.csv` for each id in `s_user_ID`. The list has the same length as `s_user_ID`. A missing score file is `no_EDIA_result_for_this_PDB_structure`. A file with no matching ligand, or an id absent from the table, is `no matching ligand`. An entry whose title is only a PDB code, such as `4TYB`, gets an empty value. | `['0.41']` |
 
 A leading `rot-` is stripped and a trailing `_copied` on a per-chain file is ignored, so `rot-g000001_b55a025257_4tyb_chain_D.pdb` and `g000001_b55a025257_4tyb_chain_D_copied.pdb` both get `{'g000001_b55a025257'}`.
 
@@ -49,8 +51,15 @@ For structures like `rot-1ks7_prepped.pdb` or `9fa6_prepped_copied.pdb`:
 | `Data/Alignment/paired_enantiomers_aligned_structures/` | Alignment step 2.3 |
 | `Data/Alignment/paired_enantiomers/` | One CSV per group, e.g. `g000537_inchi_4931b3e06d.csv`. Rows supply `s_user_ID`. |
 | `Data_ready_to_zip/Data_set/Manual_curation_categories_include_invalid_groups.csv` | Tab-separated curation table. `ID` is a list of instance ids; `category_manual_check` is the previous category |
+| `Data/EDIA_analysis/user_id_ediam.csv` | Lookup table from `EDIA_analysis/lookup_edia_scores.py`. Rows supply `s_user_EDIAm`. |
 
-Override inputs with `--paired-enantiomers-dir` and `--previous-category-csv`.
+Override inputs with `--paired-enantiomers-dir`, `--previous-category-csv`, and `--edia-lookup`.
+
+Build the EDIA table before the property script. It reads `{pdb}structurescores.csv` under `Data/EDIA_analysis/edia_outputs/structure_scores/` and still writes the table when that folder is missing:
+
+```bash
+python3 EDIA_analysis/lookup_edia_scores.py
+```
 
 ### Outputs
 
