@@ -3,22 +3,23 @@
 Maestro property editing for aligned enantiomer structures.
 
 1. Convert aligned PDBs to MAE format (Schrödinger structconvert).
-2. Assign Maestro user properties from the m-layer db-id list and the
-   UniProt classification file.
+2. Assign Maestro user properties from the paired-enantiomer group CSVs.
 
    Properties written:
-   - s_user_ID: ``{uniprot_field}_{pdb}_{ligand}_{chain}_{res}_mN``
-     The UniProt field is kept whole, including commas when several
-     accessions are listed. Several matches for one PDB+chain become a list.
-   - s_user_group: group token + InChI hash from the aligned filename
+   - s_user_ID: ``{uniprot_id}_{identifier}_{m_layer}`` from the group CSV
+     rows for this group, PDB, and chain. The UniProt field is kept whole,
+     including commas when several accessions are listed.
+    - s_user_group: group token + InChI hash from the aligned filename
+    - s_user_previous_category: ``category_manual_check`` for matching
+        instance ids in the manual-curation table, or ``new_entries``
 """
 
 from __future__ import annotations
 
 import argparse
 import ast
+import csv
 import os
-import re
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -30,7 +31,8 @@ if str(_MAESTRO_PROPERTY_DIR) not in sys.path:
 
 import paths
 
-_M_LAYER_SUFFIX = re.compile(r"_m\d+$", re.IGNORECASE)
+_PREVIOUS_CATEGORY_KEY = "s_user_previous_category"
+_NEW_ENTRIES_CATEGORY = "new_entries"
 
 
 @dataclass(frozen=True)
@@ -122,7 +124,8 @@ def find_sibling_stems_for_pdb_only(
     Find aligned structure stems that share a PDB ID with a reference / copied file.
 
     ``rot-<pdb>_prepped`` matches per-chain aligned files without ``_copied``.
-    ``<pdb>_prepped_copied`` matches per-chain ``*_copied`` files.
+    ``<pdb>_prepped_copied`` matches per-chain ``*_copied`` files. When none
+    exist, it uses the non-copied ``rot-`` chain files for the same PDB.
     """
     identity = parse_structure_name(structure_name)
     if identity is None or identity.has_group_token:
@@ -135,7 +138,8 @@ def find_sibling_stems_for_pdb_only(
     if not query_is_prepped_copied and not query_is_reference_prepped:
         return []
 
-    matches: list[str] = []
+    copied_matches: list[str] = []
+    chain_matches: list[str] = []
     for path in sorted(aligned_dir.glob("*.pdb")):
         sibling_stem = path.stem
         if sibling_stem == Path(structure_name).stem:
@@ -146,143 +150,195 @@ def find_sibling_stems_for_pdb_only(
         if sibling_identity.pdb_id.lower() != pdb_key:
             continue
 
-        sibling_is_chain_copied = is_chain_copied_stem(sibling_stem)
-        if query_is_prepped_copied and sibling_is_chain_copied:
-            matches.append(sibling_stem)
-        elif query_is_reference_prepped and not sibling_is_chain_copied:
-            matches.append(sibling_stem)
+        if is_chain_copied_stem(sibling_stem):
+            copied_matches.append(sibling_stem)
+        else:
+            chain_matches.append(sibling_stem)
 
-    return matches
-
-
-def instance_base(db_id: str) -> str:
-    """Strip a trailing ``_m<digits>`` layer from a db id."""
-    return _M_LAYER_SUFFIX.sub("", db_id.strip())
+    if query_is_prepped_copied:
+        return copied_matches or chain_matches
+    return chain_matches
 
 
-def pdb_chain_from_db_id(db_id: str) -> tuple[str, str] | None:
+# group token, inchi hash, pdb id (lower), chain id
+GroupStructureKey = tuple[str, str, str, str]
+
+_GROUP_CSV_COLUMNS = (
+    "group_id",
+    "identifier",
+    "pdb_id",
+    "chain_id",
+    "m_layer",
+    "uniprot_id",
+    "inchi_hash",
+)
+
+
+def load_user_ids_by_group(paired_dir: Path) -> dict[GroupStructureKey, list[str]]:
     """
-    Parse ``{pdb}_{ligand}_{chain}_{res}_mN`` into ``(pdb, chain)``.
+    Index ``{uniprot_id}_{identifier}_{m_layer}`` by group, InChI hash, PDB, and chain.
 
-    The ligand token is a single ``_``-separated field.
+    Only ligands listed in ``paired_enantiomers/*.csv`` are included. PDB ids are
+    matched case-insensitively. Row order is kept and duplicate ids are dropped.
     """
-    parts = instance_base(db_id).split("_")
-    if len(parts) < 4 or not parts[0] or not parts[2]:
-        return None
-    return parts[0].lower(), parts[2]
+    if not paired_dir.is_dir():
+        raise FileNotFoundError(f"Paired enantiomer directory not found: {paired_dir}")
 
+    csv_paths = sorted(paired_dir.glob("*.csv"))
+    if not csv_paths:
+        raise FileNotFoundError(f"No group CSV files found in {paired_dir}")
 
-def load_uniprot_by_instance(uniprot_file: Path) -> dict[str, str]:
-    """
-    Map instance id (column 1, no m-layer) to the UniProt field.
-
-    The UniProt field is the second-to-last whitespace-separated token and is
-    kept whole, including commas.
-    """
-    if not uniprot_file.is_file():
-        raise FileNotFoundError(f"UniProt classification file not found: {uniprot_file}")
-    lookup: dict[str, str] = {}
-    for line_no, raw in enumerate(uniprot_file.read_text(encoding="utf-8").splitlines(), start=1):
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        parts = line.split()
-        if len(parts) < 2:
-            print(f"[WARNING] Skipping short UniProt row {line_no} in {uniprot_file.name}")
-            continue
-        lookup[parts[0]] = parts[-2]
-    return lookup
-
-
-def load_user_ids_by_pdb_chain(
-    db_ids_file: Path,
-    uniprot_by_instance: dict[str, str],
-) -> dict[tuple[str, str], list[str]]:
-    """
-    Index ``{uniprot}_{full_db_id}`` values by ``(pdb_id_lower, chain)``.
-
-    Db ids whose base instance is missing from the UniProt file are skipped.
-    """
-    if not db_ids_file.is_file():
-        raise FileNotFoundError(f"db id file not found: {db_ids_file}")
-
-    by_key: dict[tuple[str, str], list[str]] = {}
-    n_missing_uniprot = 0
-    n_malformed = 0
-    for raw in db_ids_file.read_text(encoding="utf-8").splitlines():
-        db_id = raw.strip()
-        if not db_id or db_id.startswith("#"):
-            continue
-        parsed = pdb_chain_from_db_id(db_id)
-        if parsed is None:
-            n_malformed += 1
-            print(f"[WARNING] Skipping malformed db id: {db_id}")
-            continue
-        base = instance_base(db_id)
-        uniprot = uniprot_by_instance.get(base)
-        if uniprot is None:
-            n_missing_uniprot += 1
-            print(f"[WARNING] No UniProt row for db id {db_id}")
-            continue
-        user_id = f"{uniprot}_{db_id}"
-        bucket = by_key.setdefault(parsed, [])
-        if user_id not in bucket:
-            bucket.append(user_id)
-
-    if n_malformed:
-        print(f"[WARNING] Skipped {n_malformed} malformed db id(s)")
-    if n_missing_uniprot:
-        print(f"[WARNING] Skipped {n_missing_uniprot} db id(s) with no UniProt row")
+    by_key: dict[GroupStructureKey, list[str]] = {}
+    n_skipped = 0
+    for csv_path in csv_paths:
+        with csv_path.open(encoding="utf-8", newline="") as handle:
+            reader = csv.DictReader(handle)
+            fieldnames = reader.fieldnames or []
+            missing = [name for name in _GROUP_CSV_COLUMNS if name not in fieldnames]
+            if missing:
+                print(
+                    f"[WARNING] Skipping {csv_path.name}: missing columns {missing}"
+                )
+                continue
+            for row in reader:
+                group_id = (row.get("group_id") or "").strip()
+                inchi_hash = (row.get("inchi_hash") or "").strip()
+                pdb_id = (row.get("pdb_id") or "").strip().lower()
+                chain_id = (row.get("chain_id") or "").strip()
+                identifier = (row.get("identifier") or "").strip()
+                m_layer = (row.get("m_layer") or "").strip()
+                uniprot_id = (row.get("uniprot_id") or "").strip()
+                if not all((group_id, inchi_hash, pdb_id, chain_id, identifier, uniprot_id)):
+                    n_skipped += 1
+                    continue
+                user_id = f"{uniprot_id}_{identifier}"
+                if m_layer:
+                    user_id = f"{user_id}_{m_layer}"
+                key = (group_id, inchi_hash, pdb_id, chain_id)
+                bucket = by_key.setdefault(key, [])
+                if user_id not in bucket:
+                    bucket.append(user_id)
+    if n_skipped:
+        print(f"[WARNING] Skipped {n_skipped} group CSV row(s) with missing fields")
     return by_key
 
 
-def merge_maestro_property_dicts(
-    props_list: list[dict[str, str]],
-    *,
-    structure_name: str = "",
-) -> dict[str, str] | None:
-    """Merge Maestro property dicts from multiple group identifiers into one."""
-    if not props_list:
-        return None
-    if len(props_list) == 1:
-        return props_list[0]
+def load_previous_category_by_id(category_file: Path) -> dict[str, str]:
+    """
+    Map each curated instance id to ``category_manual_check``.
 
-    instance_ids: list[str] = []
-    group_keys: set[str] = set()
+    The file is tab-separated. ``ID`` cells are Python lists of instance ids.
+    Cells that are not lists, such as ``original protein structure``, are skipped.
+    """
+    if not category_file.is_file():
+        raise FileNotFoundError(f"Previous-category file not found: {category_file}")
 
-    for props in props_list:
-        for raw_id in ast.literal_eval(props["s_user_ID"]):
-            if raw_id not in instance_ids:
-                instance_ids.append(raw_id)
-        group_keys.update(ast.literal_eval(props["s_user_group"]))
+    lookup: dict[str, str] = {}
+    n_skipped = 0
+    with category_file.open(encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle, delimiter="\t")
+        fieldnames = reader.fieldnames or []
+        missing = [name for name in ("ID", "category_manual_check") if name not in fieldnames]
+        if missing:
+            raise ValueError(
+                f"Previous-category file missing columns {missing} in {category_file}"
+            )
+        for row in reader:
+            raw_id = (row.get("ID") or "").strip()
+            category = (row.get("category_manual_check") or "").strip()
+            if not raw_id or not category:
+                n_skipped += 1
+                continue
+            try:
+                parsed = ast.literal_eval(raw_id)
+            except (SyntaxError, ValueError):
+                n_skipped += 1
+                continue
+            if not isinstance(parsed, list):
+                n_skipped += 1
+                continue
+            for item in parsed:
+                instance_id = str(item).strip()
+                if not instance_id:
+                    continue
+                existing = lookup.get(instance_id)
+                if existing is not None and existing != category:
+                    print(
+                        f"[WARNING] Instance id {instance_id} has categories "
+                        f"{existing!r} and {category!r}; keeping {category!r}"
+                    )
+                lookup[instance_id] = category
+    if n_skipped:
+        print(f"[INFO] Skipped {n_skipped} curation row(s) without a usable ID list")
+    return lookup
 
-    if not instance_ids:
-        return None
 
-    label = f" for '{structure_name}'" if structure_name else ""
+def previous_category_for_user_ids(
+    user_id_literal: str,
+    category_by_id: dict[str, str],
+) -> str:
+    """
+    Category shared by the instance ids in ``s_user_ID``.
+
+    Ids missing from the curation table are ignored. No matches yield
+    ``new_entries``. Disagreeing matches are joined in sorted order.
+    """
+    try:
+        parsed = ast.literal_eval(user_id_literal)
+    except (SyntaxError, ValueError):
+        return _NEW_ENTRIES_CATEGORY
+    if not isinstance(parsed, list):
+        return _NEW_ENTRIES_CATEGORY
+
+    categories: list[str] = []
+    for item in parsed:
+        category = category_by_id.get(str(item))
+        if category and category not in categories:
+            categories.append(category)
+    if not categories:
+        return _NEW_ENTRIES_CATEGORY
+    if len(categories) == 1:
+        return categories[0]
+    ordered = sorted(categories)
     print(
-        f"[INFO] Merged {len(props_list)} group identifier(s){label}: "
-        f"{sorted(group_keys)}"
+        f"[WARNING] s_user_ID matches multiple previous categories {ordered}; "
+        f"writing {','.join(ordered)!r}"
     )
-    return {
-        "s_user_ID": str(instance_ids),
-        "s_user_group": str(group_keys),
-    }
+    return ",".join(ordered)
+
+
+def _attach_previous_category(
+    outputs: list[tuple[str, dict[str, str]]],
+    category_by_id: dict[str, str],
+) -> list[tuple[str, dict[str, str]]]:
+    annotated: list[tuple[str, dict[str, str]]] = []
+    for stem, props in outputs:
+        props[_PREVIOUS_CATEGORY_KEY] = previous_category_for_user_ids(
+            props["s_user_ID"],
+            category_by_id,
+        )
+        annotated.append((stem, props))
+    return annotated
 
 
 def build_property_values(
     identity: StructureIdentity,
-    ids_by_pdb_chain: dict[tuple[str, str], list[str]],
+    ids_by_group: dict[GroupStructureKey, list[str]],
 ) -> dict[str, str] | None:
     """Build Maestro properties for one group-token structure."""
     if not identity.has_group_token:
         return None
-    key = (identity.pdb_id.lower(), identity.chain_id)
-    instance_ids = ids_by_pdb_chain.get(key)
+    key = (
+        identity.uniprot_id,
+        identity.inchi_hash,
+        identity.pdb_id.lower(),
+        identity.chain_id,
+    )
+    instance_ids = ids_by_group.get(key)
     if not instance_ids:
         print(
-            f"[WARNING] No db ids for pdb_id={identity.pdb_id!r}, "
-            f"chain_id={identity.chain_id!r} (group {identity.group_id!r})"
+            f"[WARNING] No group CSV rows for group {identity.group_id!r}, "
+            f"pdb_id={identity.pdb_id!r}, chain_id={identity.chain_id!r}"
         )
         return None
     return {
@@ -294,7 +350,7 @@ def build_property_values(
 def _props_for_sibling_stem(
     stem: str,
     props_by_stem: dict[str, dict[str, str]],
-    ids_by_pdb_chain: dict[tuple[str, str], list[str]],
+    ids_by_group: dict[GroupStructureKey, list[str]],
 ) -> dict[str, str] | None:
     cached = props_by_stem.get(stem)
     if cached is not None:
@@ -302,115 +358,239 @@ def _props_for_sibling_stem(
     sibling_identity = parse_structure_name(f"{stem}.pdb")
     if sibling_identity is None:
         return None
-    return build_property_values(sibling_identity, ids_by_pdb_chain)
+    return build_property_values(sibling_identity, ids_by_group)
 
 
-def properties_from_sibling_stems(
-    sibling_stems: list[str],
-    props_by_stem: dict[str, dict[str, str]],
-    *,
-    structure_name: str,
-    ids_by_pdb_chain: dict[tuple[str, str], list[str]],
-) -> dict[str, str] | None:
+def group_copy_stem(structure_name: str, group_id: str) -> str:
     """
-    Resolve properties for pdb-only structures from aligned-folder siblings.
+    Name one per-group copy of a shared prepped structure.
 
-    When siblings belong to different groups, aggregate ``s_user_ID`` and
-    ``s_user_group`` from every sibling with properties in each group (one
-    output MAE). When siblings share one group (e.g. multiple chains), use
-    the first sibling only.
+    ``rot-<pdb>_prepped`` becomes ``rot-<group_id>_<pdb>_prepped``.
+    ``<pdb>_prepped_copied`` becomes ``<group_id>_<pdb>_prepped_copied``.
+    A leading ``rot-`` is kept. ``group_id`` is ``g000001_<inchi_hash>``.
     """
+    raw = Path(structure_name).name
+    for ext in (".mae", ".pdb"):
+        if raw.endswith(ext):
+            raw = raw[: -len(ext)]
+            break
+    prefix = ""
+    if raw.startswith("rot-"):
+        prefix = "rot-"
+        raw = raw[len(prefix) :]
+    return f"{prefix}{group_id}_{raw}"
+
+
+def combine_group_properties(props_list: list[dict[str, str]]) -> dict[str, str] | None:
+    """Union ``s_user_ID`` values that belong to one group. The group id stays one value."""
+    if not props_list:
+        return None
+    if len(props_list) == 1:
+        return props_list[0]
+
+    instance_ids: list[str] = []
+    group_keys: set[str] = set()
+    for props in props_list:
+        for raw_id in ast.literal_eval(props["s_user_ID"]):
+            if raw_id not in instance_ids:
+                instance_ids.append(raw_id)
+        group_keys.update(ast.literal_eval(props["s_user_group"]))
+    if not instance_ids:
+        return None
+    return {
+        "s_user_ID": str(instance_ids),
+        "s_user_group": str(group_keys),
+    }
+
+
+def _stems_by_group(sibling_stems: list[str]) -> dict[str, list[str]]:
     stems_by_group: dict[str, list[str]] = {}
     for stem in sibling_stems:
         sibling_identity = parse_structure_name(f"{stem}.pdb")
         if sibling_identity is None:
             continue
         stems_by_group.setdefault(sibling_identity.group_id, []).append(stem)
+    return stems_by_group
 
-    if len(stems_by_group) > 1:
-        group_props: list[dict[str, str]] = []
-        for group_id in sorted(stems_by_group):
-            per_group_props: list[dict[str, str]] = []
-            for stem in stems_by_group[group_id]:
-                stem_props = _props_for_sibling_stem(
-                    stem,
-                    props_by_stem,
-                    ids_by_pdb_chain,
-                )
-                if stem_props is not None:
-                    per_group_props.append(stem_props)
-            if not per_group_props:
-                print(
-                    f"[WARNING] No properties for group {group_id!r} siblings of "
-                    f"'{structure_name}'"
-                )
-                continue
-            group_merged = merge_maestro_property_dicts(
-                per_group_props,
-                structure_name=f"{structure_name} ({group_id})",
+
+def _props_for_one_group(
+    stems: list[str],
+    props_by_stem: dict[str, dict[str, str]],
+    ids_by_group: dict[GroupStructureKey, list[str]],
+    *,
+    structure_name: str,
+    group_id: str,
+    aggregate_chains: bool,
+) -> dict[str, str] | None:
+    """
+    Properties for one group of a prepped structure.
+
+    ``aggregate_chains`` unions every chain in the group. Otherwise several
+    chains keep the first sibling, which is the single-group prepped rule.
+    """
+    if not aggregate_chains:
+        first_stem = stems[0]
+        if len(stems) > 1:
+            print(
+                f"[INFO] Multiple aligned-folder siblings for '{structure_name}' "
+                f"in group {group_id}; using '{first_stem}'"
             )
-            if group_merged is not None:
-                group_props.append(group_merged)
-        return merge_maestro_property_dicts(
-            group_props, structure_name=structure_name
+        else:
+            print(
+                f"[INFO] Resolved '{structure_name}' group {group_id} from "
+                f"aligned-folder sibling '{first_stem}'"
+            )
+        sibling_props = _props_for_sibling_stem(
+            first_stem,
+            props_by_stem,
+            ids_by_group,
         )
+        if sibling_props is None:
+            print(
+                f"[WARNING] Sibling '{first_stem}' has no properties for "
+                f"'{structure_name}' group {group_id}"
+            )
+        return sibling_props
 
-    first_stem = sibling_stems[0]
-    if len(sibling_stems) > 1:
+    collected: list[dict[str, str]] = []
+    for stem in stems:
+        stem_props = _props_for_sibling_stem(stem, props_by_stem, ids_by_group)
+        if stem_props is not None:
+            collected.append(stem_props)
+    if not collected:
         print(
-            f"[INFO] Multiple aligned-folder siblings for '{structure_name}' "
-            f"(same group); using '{first_stem}'"
+            f"[WARNING] No properties for group {group_id} siblings of '{structure_name}'"
         )
-    else:
+        return None
+    if len(collected) > 1:
         print(
-            f"[INFO] Resolved '{structure_name}' from aligned-folder sibling "
-            f"'{first_stem}'"
+            f"[INFO] '{structure_name}' group {group_id} combines "
+            f"{len(collected)} chain(s)"
         )
-    sibling_props = _props_for_sibling_stem(
-        first_stem,
-        props_by_stem,
-        ids_by_pdb_chain,
+    return combine_group_properties(collected)
+
+
+def property_outputs_for_pdb_only(
+    structure_name: str,
+    sibling_stems: list[str],
+    props_by_stem: dict[str, dict[str, str]],
+    ids_by_group: dict[GroupStructureKey, list[str]],
+) -> list[tuple[str, dict[str, str]]]:
+    """
+    Return ``(output_stem, properties)`` for any reference or copied structure.
+
+    Sibling chains are partitioned by group id. One group keeps the original
+    stem. Two or more groups each get a copy named
+    ``[rot-]<group_id>_<original_stem>``, with the properties of every chain
+    in that group. This applies to every PDB, not to a fixed list.
+    """
+    stems_by_group = _stems_by_group(sibling_stems)
+    if not stems_by_group:
+        return []
+
+    if len(stems_by_group) == 1:
+        group_id, stems = next(iter(stems_by_group.items()))
+        props = _props_for_one_group(
+            stems,
+            props_by_stem,
+            ids_by_group,
+            structure_name=structure_name,
+            group_id=group_id,
+            aggregate_chains=False,
+        )
+        return [(structure_name, props)] if props is not None else []
+
+    print(
+        f"[INFO] '{structure_name}' is shared by {len(stems_by_group)} groups; "
+        f"writing one MAE per group"
     )
-    if sibling_props is None:
-        print(
-            f"[WARNING] Sibling '{first_stem}' has no properties for "
-            f"'{structure_name}'"
+    outputs: list[tuple[str, dict[str, str]]] = []
+    for group_id in sorted(stems_by_group):
+        props = _props_for_one_group(
+            stems_by_group[group_id],
+            props_by_stem,
+            ids_by_group,
+            structure_name=structure_name,
+            group_id=group_id,
+            aggregate_chains=True,
         )
-    return sibling_props
+        if props is None:
+            continue
+        out_stem = group_copy_stem(structure_name, group_id)
+        print(f"[INFO] '{structure_name}' -> '{out_stem}'")
+        outputs.append((out_stem, props))
+    return outputs
+
+
+def property_outputs_for_structure(
+    structure_name: str,
+    ids_by_group: dict[GroupStructureKey, list[str]],
+    *,
+    aligned_dir: Path | None = None,
+    props_by_stem: dict[str, dict[str, str]] | None = None,
+    category_by_id: dict[str, str] | None = None,
+) -> list[tuple[str, dict[str, str]]]:
+    """
+    Maestro properties to write for one input MAE.
+
+    Group-token structures yield one output under the original stem.
+    A prepped structure whose chains belong to several groups yields one
+    output per group.
+    """
+    identity = parse_structure_name(structure_name)
+    if identity is None:
+        return []
+
+    cached = props_by_stem if props_by_stem is not None else {}
+    if identity.has_group_token:
+        props = cached.get(structure_name)
+        if props is None:
+            props = build_property_values(identity, ids_by_group)
+        outputs = [(structure_name, props)] if props is not None else []
+    elif aligned_dir is None:
+        outputs = []
+    else:
+        sibling_stems = find_sibling_stems_for_pdb_only(structure_name, aligned_dir)
+        if not sibling_stems:
+            outputs = []
+        else:
+            outputs = property_outputs_for_pdb_only(
+                structure_name,
+                sibling_stems,
+                cached,
+                ids_by_group,
+            )
+    if category_by_id is None:
+        return outputs
+    return _attach_previous_category(outputs, category_by_id)
 
 
 def compute_properties_for_stem(
     structure_name: str,
-    ids_by_pdb_chain: dict[tuple[str, str], list[str]],
+    ids_by_group: dict[GroupStructureKey, list[str]],
     *,
     aligned_dir: Path | None = None,
     props_by_stem: dict[str, dict[str, str]] | None = None,
+    category_by_id: dict[str, str] | None = None,
 ) -> dict[str, str] | None:
     """
-    Build Maestro user properties for one structure stem (one output MAE file).
+    Properties for one output that keeps the input stem.
 
     Group-token structures are resolved from the db-id index by PDB id and
-    chain. Reference / copied structures without group tokens inherit
-    properties from matching sibling files in ``aligned_dir``. Siblings from
-    different groups are merged; siblings from the same group use the first
-    match only.
+    chain. A prepped structure in a single group inherits that group's
+    properties. A prepped structure shared by several groups has no single
+    property set; use ``property_outputs_for_structure`` to write one copy
+    per group.
     """
-    identity = parse_structure_name(structure_name)
-    if identity is None:
-        return None
-
-    if identity.has_group_token:
-        return build_property_values(identity, ids_by_pdb_chain)
-
-    if aligned_dir is not None and props_by_stem is not None:
-        sibling_stems = find_sibling_stems_for_pdb_only(structure_name, aligned_dir)
-        if sibling_stems:
-            return properties_from_sibling_stems(
-                sibling_stems,
-                props_by_stem,
-                structure_name=structure_name,
-                ids_by_pdb_chain=ids_by_pdb_chain,
-            )
+    outputs = property_outputs_for_structure(
+        structure_name,
+        ids_by_group,
+        aligned_dir=aligned_dir,
+        props_by_stem=props_by_stem,
+        category_by_id=category_by_id,
+    )
+    if len(outputs) == 1 and outputs[0][0] == structure_name:
+        return outputs[0][1]
     return None
 
 
@@ -482,7 +662,8 @@ def edit_mae_properties(
     unassigned_log: Path,
     *,
     aligned_dir: Path,
-    ids_by_pdb_chain: dict[tuple[str, str], list[str]],
+    ids_by_group: dict[GroupStructureKey, list[str]],
+    category_by_id: dict[str, str],
 ) -> tuple[int, int]:
     structure = _require_structure_module()
     edited_dir.mkdir(parents=True, exist_ok=True)
@@ -496,7 +677,11 @@ def edit_mae_properties(
         identity = parse_structure_name(mae_path.stem)
         if identity is None or not identity.has_group_token:
             continue
-        props = compute_properties_for_stem(mae_path.stem, ids_by_pdb_chain)
+        props = compute_properties_for_stem(
+            mae_path.stem,
+            ids_by_group,
+            category_by_id=category_by_id,
+        )
         if props is not None:
             props_by_stem[mae_path.stem] = props
 
@@ -522,32 +707,31 @@ def edit_mae_properties(
                 continue
 
             identity = parse_structure_name(structure_name)
-            if identity is not None and identity.has_group_token:
-                props = props_by_stem.get(structure_name)
-            else:
-                props = compute_properties_for_stem(
-                    structure_name,
-                    ids_by_pdb_chain,
-                    aligned_dir=aligned_dir,
-                    props_by_stem=props_by_stem,
-                )
+            outputs = property_outputs_for_structure(
+                structure_name,
+                ids_by_group,
+                aligned_dir=aligned_dir,
+                props_by_stem=props_by_stem,
+                category_by_id=category_by_id,
+            )
 
-            if props is None:
+            if not outputs:
                 reason = _unassigned_reason(structure_name, identity)
                 log_f.write(f"{structure_name}\t{reason}\n")
                 print(f"[SKIP] {structure_name}: {reason} (logged to {unassigned_log})")
                 skipped_count += 1
                 continue
 
-            out_path = edited_dir / mae_path.name
-            file_writer = structure.StructureWriter(str(out_path))
-            for st in structures:
-                for key, value in props.items():
-                    st.property[key] = value
-                file_writer.append(st)
-                writer.append(st)
-                edited_count += 1
-            file_writer.close()
+            for out_stem, props in outputs:
+                out_path = edited_dir / f"{out_stem}.mae"
+                file_writer = structure.StructureWriter(str(out_path))
+                for st in structures:
+                    for key, value in props.items():
+                        st.property[key] = value
+                    file_writer.append(st)
+                    writer.append(st)
+                    edited_count += 1
+                file_writer.close()
 
     writer.close()
     return edited_count, skipped_count
@@ -560,8 +744,8 @@ def run(
     edited_dir: Path,
     combined_output: Path,
     unassigned_log: Path,
-    db_ids_file: Path,
-    uniprot_file: Path,
+    paired_enantiomers_dir: Path,
+    previous_category_file: Path,
     schrodinger: str,
     overwrite: bool = False,
     skip_convert: bool = False,
@@ -569,13 +753,16 @@ def run(
     if not aligned_dir.is_dir():
         raise FileNotFoundError(f"Aligned structures directory not found: {aligned_dir}")
 
-    uniprot_by_instance = load_uniprot_by_instance(uniprot_file)
-    print(f"Loaded {len(uniprot_by_instance)} UniProt rows from {uniprot_file}")
-    ids_by_pdb_chain = load_user_ids_by_pdb_chain(db_ids_file, uniprot_by_instance)
-    n_ids = sum(len(values) for values in ids_by_pdb_chain.values())
+    ids_by_group = load_user_ids_by_group(paired_enantiomers_dir)
+    n_ids = sum(len(values) for values in ids_by_group.values())
     print(
-        f"Indexed {n_ids} user id(s) for {len(ids_by_pdb_chain)} PDB+chain pair(s) "
-        f"from {db_ids_file}"
+        f"Indexed {n_ids} user id(s) for {len(ids_by_group)} group+PDB+chain "
+        f"key(s) from {paired_enantiomers_dir}"
+    )
+    category_by_id = load_previous_category_by_id(previous_category_file)
+    print(
+        f"Loaded previous categories for {len(category_by_id)} instance id(s) "
+        f"from {previous_category_file}"
     )
 
     if skip_convert:
@@ -606,7 +793,8 @@ def run(
         combined_output,
         unassigned_log,
         aligned_dir=aligned_dir,
-        ids_by_pdb_chain=ids_by_pdb_chain,
+        ids_by_group=ids_by_group,
+        category_by_id=category_by_id,
     )
     print(f"Assigned user properties to {edited_count} structure(s)")
     if skipped_count:
@@ -653,18 +841,21 @@ def main() -> None:
         help="Log file for structures skipped from edited output (no properties).",
     )
     parser.add_argument(
-        "--db-ids",
+        "--paired-enantiomers-dir",
         type=Path,
-        default=Path(paths.DB_IDS_WITH_M_LAYER),
-        help="Db ids with an m-layer suffix, one per line (default: Data/db_ids_with_m_layer.txt).",
+        default=Path(paths.PAIRED_ENANTIOMERS_DIR),
+        help=(
+            "Directory of paired-enantiomer group CSVs "
+            "(default: Data/Alignment/paired_enantiomers)."
+        ),
     )
     parser.add_argument(
-        "--uniprot-file",
+        "--previous-category-csv",
         type=Path,
-        default=Path(paths.FILTERED_ENANTIOMER_WITH_UNIPROT_TXT),
+        default=Path(paths.PREVIOUS_CATEGORY_CSV),
         help=(
-            "Classification file; UniProt is the second-to-last field "
-            "(default: Data/chiral_classification_results/filtered_enantiomer_with_uniprot_new.txt)."
+            "Tab-separated manual curation table. ID lists are matched to "
+            "s_user_ID; category_manual_check is written as s_user_previous_category."
         ),
     )
     parser.add_argument(
@@ -696,8 +887,8 @@ def main() -> None:
         edited_dir=args.edited_mae_dir,
         combined_output=args.combined_output,
         unassigned_log=args.unassigned_log,
-        db_ids_file=args.db_ids,
-        uniprot_file=args.uniprot_file,
+        paired_enantiomers_dir=args.paired_enantiomers_dir,
+        previous_category_file=args.previous_category_csv,
         schrodinger=args.schrodinger,
         overwrite=args.overwrite,
         skip_convert=args.skip_convert,

@@ -22,12 +22,17 @@ GROUP_MANIFEST = os.path.join(ALIGNMENT_DATA_DIR, "group_manifest.tsv")
 
 # Aligned structures from the Alignment stage
 ALIGNED_STRUCTURES_DIR = os.path.join(BASE_DIR, "Alignment", "paired_enantiomers_aligned_structures")
+PAIRED_ENANTIOMERS_DIR = os.path.join(BASE_DIR, "Alignment", "paired_enantiomers")
 
 # Inputs from Data/
 DATA_DIR = os.path.join(PROJECT_ROOT, "Data")
 DB_IDS_WITH_M_LAYER = os.path.join(DATA_DIR, "db_ids_with_m_layer.txt")
 FILTERED_ENANTIOMER_WITH_UNIPROT_TXT = os.path.join(
     DATA_DIR, "chiral_classification_results", "filtered_enantiomer_with_uniprot_new.txt"
+)
+PREVIOUS_CATEGORY_CSV = (
+    "/data/local/Pro_2_enantiomers/Data_ready_to_zip/Data_set/"
+    "Manual_curation_categories_include_invalid_groups.csv"
 )
 
 # Step 5 outputs (_new suffix aligns with editing_meastro_property_new.py)

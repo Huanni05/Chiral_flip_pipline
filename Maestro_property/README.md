@@ -2,7 +2,7 @@
 
 Convert aligned receptor PDBs to Maestro `.mae` format and assign user properties for downstream visualization and analysis.
 
-**Prerequisite:** aligned structures from [Alignment](../Alignment/README.md) (step 2.3), plus the db-id list and UniProt classification file from data preprocessing.
+**Prerequisite:** aligned structures from [Alignment](../Alignment/README.md) (step 2.3) and the paired-enantiomer group CSVs written by that stage.
 
 ---
 
@@ -10,25 +10,26 @@ Convert aligned receptor PDBs to Maestro `.mae` format and assign user propertie
 
 | Step | Script | Input | Output |
 |------|--------|-------|--------|
-| 5 | [`editing_meastro_property_new.py`](editing_meastro_property_new.py) | Aligned PDBs + db ids + UniProt file | MAE files with user properties |
+| 5 | [`editing_meastro_property_new.py`](editing_meastro_property_new.py) | Aligned PDBs + paired-enantiomer group CSVs | MAE files with user properties |
 
 This script does not use `run_maestro_property.sh`. That shell script only launches the older pocket-CSV editor, [`editing_meastro_property.py`](editing_meastro_property.py).
 
 ### Steps performed
 
 1. **PDB → MAE** — convert each file in `Data/Alignment/paired_enantiomers_aligned_structures/` using Schrödinger `structconvert`. Existing outputs in `converted_mae/` are reused and not re-converted (use `--overwrite` to force reconversion).
-2. **Property editing** — for each aligned structure (e.g. `rot-g000001_b55a025257_4tyb_chain_D`), assign Maestro user properties from the db-id list and the UniProt file.
+2. **Property editing** — for each aligned structure (e.g. `rot-g000001_b55a025257_4tyb_chain_D`), assign Maestro user properties from the paired-enantiomer group CSVs.
 
 ### Maestro user properties
 
 | Property | Source | Example |
 |----------|--------|---------|
-| `s_user_ID` | `{uniprot_field}_{pdb}_{ligand}_{chain}_{res}_mN`. The UniProt field is the whole second-to-last column, commas included. Several matches for the same PDB id and chain are stored as a list. | `['A0A7S3VNZ8,A0A7S3VSS7_9mh1_LUT_2_314_m1', ...]` |
+| `s_user_ID` | `{uniprot_id}_{identifier}_{m_layer}` from the group CSV rows that match this structure's group, PDB id, and chain. Several ligands on that chain are stored as a list. | `['F2QVG4_2w1p_BOG_A_1274_m1', ...]` |
 | `s_user_group` | Group token + InChI hash from the aligned filename | `{'g000001_b55a025257'}` |
+| `s_user_previous_category` | `category_manual_check` from the manual-curation table when any instance id in `s_user_ID` is listed there. Ids absent from the table are ignored. If none match, the value is `new_entries`. | `1.1` |
 
 A leading `rot-` is stripped and a trailing `_copied` on a per-chain file is ignored, so `rot-g000001_b55a025257_4tyb_chain_D.pdb` and `g000001_b55a025257_4tyb_chain_D_copied.pdb` both get `{'g000001_b55a025257'}`.
 
-`s_user_ID` is attached by PDB id and chain. The m-layer suffix (`_m0`, `_m1`, …) is removed only to find the UniProt row; the value written keeps the full db id.
+`s_user_ID` lists only the ligands in that group CSV for the same group, PDB id, and chain. A chain file does not receive ligands from another chain or from a structure that was left out of the paired-enantiomer group.
 
 Structures whose names cannot be parsed, or for which no properties can be assigned, are **not** written to `edited_mae_new/` or the combined MAE. They are listed in `unassigned_structures_new.log`.
 
@@ -36,19 +37,20 @@ Structures whose names cannot be parsed, or for which no properties can be assig
 
 For structures like `rot-1ks7_prepped.pdb` or `9fa6_prepped_copied.pdb`:
 
-1. Look for matching sibling files in the aligned folder with the same PDB id. One output MAE is written. `rot-<pdb>_prepped` uses per-chain siblings that are not `_copied`. `<pdb>_prepped_copied` uses per-chain `*_copied` siblings.
-2. If those siblings belong to **different groups**, `s_user_ID` and `s_user_group` are aggregated across all siblings with properties in each group. If siblings share one group (e.g. multiple chains), properties from the first matching sibling are used.
-3. If no sibling exists, the structure is logged to `unassigned_structures_new.log` and skipped.
+1. Look for matching sibling files in the aligned folder with the same PDB id. `rot-<pdb>_prepped` uses per-chain siblings that are not `_copied`. `<pdb>_prepped_copied` uses per-chain `*_copied` siblings. When a prepped copy has none of those, it uses the `rot-` chain files for the same PDB, as with `4tyb_prepped_copied`.
+2. If those siblings share one group, one MAE keeps the original name and takes properties from the first matching sibling.
+3. If those siblings belong to different groups, the prepped structure is copied once per group. This is done for every such PDB. Each copy is named `[rot-]{group_id}_{original_stem}` and receives the properties of every chain in that group. The unsuffixed `rot-<pdb>_prepped.mae` is not written.
+4. If no sibling exists, the structure is logged to `unassigned_structures_new.log` and skipped.
 
 ### Inputs
 
 | Path | Source |
 |------|--------|
 | `Data/Alignment/paired_enantiomers_aligned_structures/` | Alignment step 2.3 |
-| `Data/db_ids_with_m_layer.txt` | One db id per line, e.g. `9mh1_LUT_2_314_m1` |
-| `Data/chiral_classification_results/filtered_enantiomer_with_uniprot_new.txt` | Instance id without the m-layer in column 1; UniProt is the second-to-last field |
+| `Data/Alignment/paired_enantiomers/` | One CSV per group, e.g. `g000537_inchi_4931b3e06d.csv`. Rows supply `s_user_ID`. |
+| `Data_ready_to_zip/Data_set/Manual_curation_categories_include_invalid_groups.csv` | Tab-separated curation table. `ID` is a list of instance ids; `category_manual_check` is the previous category |
 
-Both text files are resolved under the pipeline `Data/` directory (`test/` when `PIPELINE_TEST=1`). Override them with `--db-ids` and `--uniprot-file`.
+Override inputs with `--paired-enantiomers-dir` and `--previous-category-csv`.
 
 ### Outputs
 
