@@ -12,7 +12,7 @@ From this folder, with the EDIAscorer license already activated:
 pip install gemmi
 ./EDIAscorer_1.4.0/EDIAscorer --license <license key>
 
-./edia_scorer.sh -pdb 7jwn
+./edia_scorer.sh -pdb {PDB code}
 ./edia_scorer.sh -jobs 4
 ```
 
@@ -52,7 +52,3 @@ cache/{pdb}/                                 # official mmCIF and structure-fact
 [`lookup_edia_scores.py`](lookup_edia_scores.py) matches each paired-enantiomer user id to `EDIAm` in the structure-score CSVs and writes `Data/EDIA_analysis/user_id_ediam.csv`.
 
 [`access_EDIA.py`](access_EDIA.py) is the earlier proteins.plus route. It submits the same PDB codes to the EDIA REST service instead of running the local binary.
-
-## Citation
-
-If you use EDIAscorer, cite Meyder et al., J. Chem. Inf. Model. 2017, 57, 2437–2447. DOI: [10.1021/acs.jcim.7b00391](https://doi.org/10.1021/acs.jcim.7b00391). Tool details are in [`EDIAscorer_1.4.0/README.md`](EDIAscorer_1.4.0/README.md).
