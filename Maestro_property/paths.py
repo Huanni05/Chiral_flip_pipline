@@ -35,7 +35,7 @@ EDIA_STRUCTURE_SCORES_DIR = os.path.join(
 )
 EDIA_USER_ID_TABLE = os.path.join(BASE_DIR, "EDIA_analysis", "user_id_ediam.csv")
 PREVIOUS_CATEGORY_CSV = (
-    "Manual_curation_categories_include_invalid_groups.csv"
+    "../Data/Maestro_property/Manual_curation_categories_include_invalid_groups.csv"
 )
 
 # Step 5 outputs (_new suffix aligns with editing_meastro_property_new.py)
