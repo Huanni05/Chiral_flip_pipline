@@ -35,7 +35,6 @@ EDIA_STRUCTURE_SCORES_DIR = os.path.join(
 )
 EDIA_USER_ID_TABLE = os.path.join(BASE_DIR, "EDIA_analysis", "user_id_ediam.csv")
 PREVIOUS_CATEGORY_CSV = (
-    "/data/local/Pro_2_enantiomers/Data_ready_to_zip/Data_set/"
     "Manual_curation_categories_include_invalid_groups.csv"
 )
 
