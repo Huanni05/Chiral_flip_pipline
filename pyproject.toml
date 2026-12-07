@@ -22,8 +22,8 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
 ]
 dependencies = []
-description = "A computational pipeline of small-molecule enantiomers binding conformation categorization"
-keywords = ["small-molecule"," enantiomers"]
+description = "A computational pipeline for one-chiral-flip pairs: one-center enantiomers and epimers"
+keywords = ["small-molecule", "one-chiral-flip", "enantiomers", "epimers"]
 license = "MIT"
 license-files = ["LICENSE"]
 name = "enantiomer_binding_conformation"
@@ -32,11 +32,11 @@ requires-python = ">=3.12"
 version = "3.13.0"
 
 [project.scripts]
-enantiomer-pipeline = "enantiomer_pipeline.cli:main"
+one-chiral-flip-pipeline = "one_chiral_flip_pipeline.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src", "."]
-include = ["enantiomer_binding_conformation*", "enantiomer_pipeline*"]
+include = ["enantiomer_binding_conformation*", "one_chiral_flip_pipeline*"]
 
 [dependency-groups]
 dev = [
@@ -54,8 +54,8 @@ publishing = [
 ]
 
 [project.urls]
-Repository = "https://github.com/Huanni05/enantiomer_binding_conformation"
-Issues = "https://github.com/Huanni05/enantiomer_binding_conformation/issues"
+Repository = "https://github.com/Huanni05/one_chiral_flip_pipeline"
+Issues = "https://github.com/Huanni05/one_chiral_flip_pipeline/issues"
 
 
 
@@ -102,7 +102,7 @@ pydocstyle.convention = "google"
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["enantiomer_binding_conformation"]
+known-first-party = ["enantiomer_binding_conformation", "one_chiral_flip_pipeline"]
 force-single-line = true
 no-lines-before = ["future","standard-library","third-party","first-party","local-folder"]
 
