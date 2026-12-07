@@ -28,7 +28,7 @@ Needs RDKit, `requests`, `tqdm`, [UniCON](https://www.zbh.uni-hamburg.de/forschu
 |------|--------|--------|
 | 1.1a | `extract_split_ligands.sh` | One SDF per ligand |
 | 1.1b | `convert_sdf_to_inchi.py` | `all_inchis_dict.txt` |
-| 1.1c | `classify_chiral_compounds.py` | `one_chiral_center_enantiomers.txt`, `epimers.txt`, and their SDFs |
+| 1.1c | `classify_chiral_compounds.py` | `one_chiral_flip_pairs.txt`, `summary.txt`, and the two pair SDFs |
 | 1.2–1.3 | `filter_and_annotate_enantiomers.py` | `one_chiral_flip` SDF and index, UniProt map, `one_chiral_flip_ids.txt` |
 | 1.3c | `group_one_chiral_flip.py` | Enantiomer and epimer group CSVs, `one_chiral_flip_pdb_ids.txt` |
 | 1.4 | `maestro_protein_preparation.sh` | `{pdb}_prepped.mae` for those PDB ids |
@@ -66,56 +66,53 @@ Each SDF is converted to one InChI. Ligands with no `/t` layer have no tetrahedr
 
 ### 1.1c Classify
 
-Ligands are first grouped by the InChI before `/t`, so they share connectivity. Inside that group, two InChIs are a pair when exactly one center differs after the `/m` flip.
+Ligands are first grouped by the InChI before `/t`, so they share connectivity. Inside that group, two InChIs are a pair when exactly one center differs after the `/m` flip. Every such pair in one connectivity is written to the same group in `one_chiral_flip_pairs.txt`. The last column labels the member:
 
-**One chiral center.** The two drawings are mirror images. The output tag is the `/m` layer itself. The chiral-center count is not printed.
+- One chiral center: `enantiomer`. The tag is the `/m` layer, `m0` or `m1`.
+- Two or more chiral centers: `epimer`. The tag is `S1E1` or `S1E1;S1E2`.
 
-From `one_chiral_center_enantiomers.txt`:
+**One chiral center.** The two drawings are mirror images.
 
 ```text
 Group representative: 1bnm_AL8_A_555
 Number of entries in group: 2
-1bnm_AL8_A_555    .../t12-/m0/s1    m0
-1bnv_AL7_A_555    .../t12-/m1/s1    m1
+1bnm_AL8_A_555    .../t12-/m0/s1    m0    enantiomer
+1bnv_AL7_A_555    .../t12-/m1/s1    m1    enantiomer
 ```
 
-`/m1` flips the `/t12-` sign, so the signs used for comparison are `12-` and `12+`. That is one difference, so the group is a one-center enantiomer.
+`/m1` flips the `/t12-` sign, so the signs used for comparison are `12-` and `12+`. That is one difference, so each row is labeled `enantiomer`.
 
-**Two or more centers.** A link is one changed center, not a flip of every center. Distinct InChIs in the group are numbered `E1`, `E2`, `E3` in InChI sort order. Each one-center link is numbered `P1`, `P2` in the same sort order. A stereoisomer in two links keeps both tags, joined by `;`.
-
-From `one_chiral_flip.txt`. All three InChIs are `/m1`, so every sign is flipped before the comparison. The centers that still differ are the epimer links:
+**Two or more centers.** A link is one changed center, not a flip of every center. Distinct epimer InChIs in the connectivity group are numbered `S1`, `S2`, `S3` in InChI sort order. Each one-center link is numbered `E1`, `E2` in the same sort order. A stereoisomer in two links keeps both tags, joined by `;`. `S` and `E` numbers are assigned once for the whole connectivity group.
 
 ```text
 Group representative: 1v00_BGC_E_1_GAL_E_2
 Number of entries in group: 4
-Number of chiral center: 10
-1v00_BGC_E_1_GAL_E_2    .../t3-,4-,5+,6+,7-,8-,9-,10-,11-,12+/m1/s1    E1P1
-4u5k_BGC_C_1_BGC_C_2    .../t3-,4-,5-,6+,7-,8-,9-,10-,11-,12+/m1/s1    E2P1;E2P2
-4u5k_BGC_D_1_BGC_D_2    .../t3-,4-,5-,6+,7-,8-,9-,10-,11-,12+/m1/s1    E2P1;E2P2
-5d5a_BGC_B_1_GLC_B_2    .../t3-,4-,5-,6+,7-,8-,9-,10-,11-,12-/m1/s1    E3P2
+1v00_BGC_E_1_GAL_E_2    .../t3-,4-,5+,6+,7-,8-,9-,10-,11-,12+/m1/s1    S1E1    epimer
+4u5k_BGC_C_1_BGC_C_2    .../t3-,4-,5-,6+,7-,8-,9-,10-,11-,12+/m1/s1    S2E1;S2E2    epimer
+4u5k_BGC_D_1_BGC_D_2    .../t3-,4-,5-,6+,7-,8-,9-,10-,11-,12+/m1/s1    S2E1;S2E2    epimer
+5d5a_BGC_B_1_GLC_B_2    .../t3-,4-,5-,6+,7-,8-,9-,10-,11-,12-/m1/s1    S3E2    epimer
 ```
 
-After the `/m1` flip, `E1` and `E2` differ only at center 5, so they share `P1`. `E2` and `E3` differ only at center 12, so they share `P2`. `E1` and `E3` differ at both of those centers, so they are not a direct pair; they stay in this group because both are linked through `E2`. The two `4u5k` ligands have the same InChI, so both are `E2P1;E2P2`. `E` numbers follow InChI sort order. The epimer tag replaces the `/m` label, so these rows are not tagged `m1`.
+After the `/m1` flip, `S1` and `S2` differ only at center 5, so they share `E1`. `S2` and `S3` differ only at center 12, so they share `E2`. `S1` and `S3` differ at both of those centers, so they are not a direct pair; they stay in this group because both are linked through `S2`. The two `4u5k` ligands have the same InChI, so both are `S2E1;S2E2`. The epimer tag replaces the `/m` label, so these rows are not tagged `m1`.
 
-A missing `/m` uses the `/t` signs as written and is not labeled `m0`. This pair is also in `one_chiral_flip.txt`:
+A missing `/m` uses the `/t` signs as written and is not labeled `m0`. This pair has two or more centers, so the label is `epimer`:
 
 ```text
 Group representative: 6igz_8CT_7_321
 Number of entries in group: 2
-Number of chiral center: 4
-6igz_8CT_F_302    .../t35-,36+,37+,38-          E1P1
-6igz_8CT_7_321    .../t35-,36+,37-,38-/m0/s1    E2P1
+6igz_8CT_F_302    .../t35-,36+,37+,38-          S1E1    epimer
+6igz_8CT_7_321    .../t35-,36+,37-,38-/m0/s1    S2E1    epimer
 ```
 
-`6igz_8CT_F_302` has no `/m`, so its signs stay `35-,36+,37+,38-`. `/m0` on the other ligand also leaves its signs unchanged. The two differ only at center 37. The tag is `E1P1`, not `m0`.
+`6igz_8CT_F_302` has no `/m`, so its signs stay `35-,36+,37+,38-`. `/m0` on the other ligand also leaves its signs unchanged. The two differ only at center 37. The tag is `S1E1`, not `m0`.
 
-A flip of every center, with two or more centers, is a multi-center enantiomer and is not written into the one-chiral-flip set. Stereoisomers that differ at two centers and have no one-center path between them are other diastereomers.
+If the same connectivity also has a one-center pair, those ligands are rows in this same group and are labeled `enantiomer`. A flip of every center, with two or more centers, is a multi-center enantiomer and is not written into the one-chiral-flip set. Stereoisomers that differ at two centers and have no one-center path between them are other diastereomers.
 
 ### 1.2 Drug-likeness
 
 The four checks use connectivity only: molecular weight strictly above 181 and below 800, at most 16 hydrogen-bond acceptors, at most 20 rotatable bonds, and at least one ring. Only the group representative is scored. The representative is the first ligand name in alphabetical order.
 
-The representative of the `1bnm` / `1bnv` group is `1bnm_AL8_A_555`. It passes, so `1bnv_AL7_A_555` is kept with it. If the representative fails, or its structure is missing, the whole group is removed. Passing enantiomer groups are written first, then passing epimer groups, into `one_chiral_flip.txt`.
+The representative of the `1bnm` / `1bnv` group is `1bnm_AL8_A_555`. It passes, so `1bnv_AL7_A_555` is kept with it. If the representative fails, or its structure is missing, the whole connectivity group is removed, including any epimer rows in that group. Passing groups are written to `one_chiral_flip.txt`.
 
 ### 1.3 UniProt and identifiers
 
@@ -127,14 +124,14 @@ Each kept ligand is one row: identifier, PDB id, InChI, UniProt id, chain.
 6jr2_36J_A_301    6jr2    .../t12-,14+/m0/s1    A0A0N9XBU7    A
 ```
 
-`one_chiral_flip_ids.txt` copies the tag onto the ligand name. An enantiomer ends in `_m0` or `_m1`. An epimer ends in its `E`/`P` tag. Several ligands with the same InChI share that tag.
+`one_chiral_flip_ids.txt` copies the tag onto the ligand name. An enantiomer ends in `_m0` or `_m1`. An epimer ends in its `S`/`E` tag. Several ligands with the same InChI share that tag.
 
 ```text
 1bnm_AL8_A_555_m0
 1bnv_AL7_A_555_m1
-6jr2_36J_A_301_E1P1
-6jr5_ZHB_A_301_E2P1
-6igz_8CT_F_302_E1P1
+6jr2_36J_A_301_S1E1
+6jr5_ZHB_A_301_S2E1
+6igz_8CT_F_302_S1E1
 ```
 
 If `one_chiral_flip_with_uniprot.txt` already exists, this step does not query UniProt again.
@@ -155,11 +152,11 @@ Enantiomer group:
 Epimer group:
 
 - Does not need both `m0` and `m1`.
-- Stays inside one classification block. `P` numbers restart in every block, so the same `E`/`P` tags in another block are not the same pair.
+- Stays inside one classification block. `E` numbers restart in every block, so the same `S`/`E` tags in another block are not the same pair.
 - Same UniProt id and the same InChI before `/t`.
-- A `P` number is a link only when two different `E` numbers carry it. `P1` with only `E1` is not a link.
+- An `E` number is a link only when two different `S` numbers carry it. `E1` with only `S1` is not a link.
 - Repeated copies of one tag stay when the other side of that pair is present.
-- `6jr2_36J_A_301` and `6jr2_36J_B_301` are both `/t12-,14+/m0/s1` with tag `E1P1`. `6jr5_ZHB_A_301`, `6jr5_ZHB_B_301`, `6jrb_ZHB_A_301`, and `6jrb_ZHB_B_301` are `/t12-,14-/m0/s1` with tag `E2P1`. All six share UniProt `A0A0N9XBU7` and are alignment group `g000329`. None of them is `/m1`.
+- `6jr2_36J_A_301` and `6jr2_36J_B_301` are both `/t12-,14+/m0/s1` with tag `S1E1`. `6jr5_ZHB_A_301`, `6jr5_ZHB_B_301`, `6jrb_ZHB_A_301`, and `6jrb_ZHB_B_301` are `/t12-,14-/m0/s1` with tag `S2E1`. All six share UniProt `A0A0N9XBU7` and are alignment group `g000329`. None of them is `/m1`.
 
 ### 1.4 Protein preparation
 

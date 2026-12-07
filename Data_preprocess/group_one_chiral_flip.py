@@ -5,9 +5,10 @@ Group one-chiral-flip rows before protein preparation.
 Enantiomer rows that share a UniProt ID and the same InChI before /m are one
 group. The group is an m-pair when both /m0 and /m1 are present.
 
-Epimer rows are grouped inside one classification block. P numbers restart in
-each block. Within one UniProt ID, a P number that has two different E numbers
+Epimer rows are grouped inside one classification block. E numbers restart in
+each block. Within one UniProt ID, an E number that has two different S numbers
 links those ligands. Connected ligands stay in one group, including repeated tags.
+A block that also contains enantiomer rows keeps those rows on the m0/m1 path.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from collections import defaultdict
 
 import paths
 
-_EP_PIECE = re.compile(r"E(\d+)(?:P(\d+))?")
+_SE_PIECE = re.compile(r"S(\d+)(?:E(\d+))?")
 
 
 def inchi_before_m_layer(inchi: str) -> str:
@@ -46,7 +47,7 @@ def get_m_layer(inchi: str) -> str:
 def epimer_pieces(tag: str) -> list[tuple[int, int | None]]:
     pieces = []
     for part in tag.split(";"):
-        match = _EP_PIECE.fullmatch(part.strip())
+        match = _SE_PIECE.fullmatch(part.strip())
         if not match:
             continue
         pair = int(match.group(2)) if match.group(2) else None
@@ -55,31 +56,40 @@ def epimer_pieces(tag: str) -> list[tuple[int, int | None]]:
 
 
 def is_epimer_tag(tag: str) -> bool:
-    return bool(tag) and tag[0] == "E"
+    return bool(tag) and tag[0] == "S" and bool(epimer_pieces(tag))
 
 
 def iter_group_blocks(path: str):
-    """Yield (is_epimer, [(identifier, inchi, tag), ...]) for each group block."""
+    """Yield [(identifier, inchi, tag, label), ...] for each group block."""
     block = []
-    epimer = False
     with open(path, "r") as handle:
         for raw in handle:
             line = raw.rstrip("\n")
             if not line.strip():
                 if block:
-                    yield epimer, block
+                    yield block
                 block = []
-                epimer = False
-                continue
-            if line.startswith("Number of chiral center"):
-                epimer = True
                 continue
             parts = line.split("\t")
             if len(parts) < 2 or not parts[1].startswith("InChI"):
                 continue
-            block.append((parts[0], parts[1], parts[2] if len(parts) > 2 else ""))
+            tag = parts[2] if len(parts) > 2 else ""
+            label = parts[3].strip() if len(parts) > 3 else ""
+            block.append((parts[0], parts[1], tag, label))
     if block:
-        yield epimer, block
+        yield block
+
+
+def split_block(block):
+    """Enantiomer rows stay on the m0/m1 path. Epimer rows stay in this block."""
+    enantiomer_ids = []
+    epimer_members = []
+    for identifier, inchi, tag, label in block:
+        if label == "epimer" or (label != "enantiomer" and is_epimer_tag(tag)):
+            epimer_members.append((identifier, inchi, tag))
+        else:
+            enantiomer_ids.append(identifier)
+    return enantiomer_ids, epimer_members
 
 
 def load_uniprot_rows(path: str) -> tuple[dict[str, dict], int]:
@@ -335,7 +345,7 @@ def write_outputs(paired, epimer_groups, unpaired, group_ids, skipped: int) -> N
         "pair_type is enantiomer or epimer. Alignment aligns both.",
         "Enantiomer groups share a UniProt ID and the InChI before /m, and contain both m0 and m1.",
         "Epimer groups share a classification block, a UniProt ID, and the InChI before /t.",
-        "A P number links ligands when two different E numbers carry that P.",
+        "An E number links ligands when two different S numbers carry that E.",
     ]
     with open(paths.ONE_CHIRAL_FLIP_GROUPING_SUMMARY, "w") as handle:
         handle.write("\n".join(lines) + "\n")
@@ -354,13 +364,14 @@ def run() -> None:
 
     uniprot_rows, skipped = load_uniprot_rows(paths.FILTERED_ENANTIOMER_WITH_UNIPROT_TXT)
     epimer_blocks = []
-    epimer_ids = set()
-    for is_epimer, block in iter_group_blocks(paths.FILTERED_ENANTIOMERS_TXT):
-        if is_epimer or any(is_epimer_tag(tag) for _name, _inchi, tag in block):
-            epimer_blocks.append(block)
-            epimer_ids.update(identifier for identifier, _inchi, _tag in block)
+    enantiomer_ids = set()
+    for block in iter_group_blocks(paths.FILTERED_ENANTIOMERS_TXT):
+        block_enantiomers, block_epimers = split_block(block)
+        enantiomer_ids.update(block_enantiomers)
+        if block_epimers:
+            epimer_blocks.append(block_epimers)
 
-    m_rows = [row for identifier, row in uniprot_rows.items() if identifier not in epimer_ids]
+    m_rows = [row for identifier, row in uniprot_rows.items() if identifier in enantiomer_ids]
     paired, unpaired = group_m_pairs(m_rows)
     epimer_groups = group_epimers(epimer_blocks, uniprot_rows)
     group_ids = assign_group_ids(paired, epimer_groups, unpaired)

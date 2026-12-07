@@ -9,7 +9,6 @@ from tqdm import tqdm
 def filter_molecules(
     mols,
     filtered_sdf_path,
-    filtered_out_sdf_path,
     mw_min=181,
     mw_max=800,
     h_acceptors_max=16,
@@ -81,12 +80,7 @@ def filter_molecules(
         print(f"  NumRotatableBonds > {rot_bonds_max}: {failed_counts['NumRotatableBonds']}")
         print(f"  RingCount < {small_rings_min}: {failed_counts['RingCount']}")
 
-        with SDWriter(filtered_out_sdf_path) as writer:
-            for mol in filtered_out_mols:
-                writer.write(mol)
-        print(f"Saved filtered out molecules to {filtered_out_sdf_path}")
-
-    return filtered_mols, filtered_out_mols
+    return filtered_mols, len(filtered_out_mols)
 
 def get_uniprotID(identifiers):
     results = {}

@@ -2,10 +2,9 @@
 """
 Steps 1.2–1.3b of the Data Preprocess pipeline.
 
-Drug-likeness is scored once per group, on the representative structure.
-Passing one-chiral-center enantiomer groups and epimer groups are written
-together as one_chiral_flip. UniProt IDs and one_chiral_flip_ids.txt are
-built from that combined set.
+Drug-likeness is scored once per connectivity group, on the representative
+structure. Passing groups are written as one_chiral_flip. UniProt IDs and
+one_chiral_flip_ids.txt are built from that set.
 """
 
 import argparse
@@ -49,7 +48,7 @@ def representative_name(group):
 
 
 def member_fields(line):
-    """identifier, InChI, and the optional m0/m1 or E tag."""
+    """identifier, InChI, and the tag. The tag is m0/m1 or S1E1; the label is column 4."""
     parts = line.split("\t")
     if len(parts) < 2 or not parts[1].startswith("InChI"):
         return None
@@ -57,18 +56,24 @@ def member_fields(line):
     return parts[0].strip(), parts[1].strip(), tag
 
 
-def load_named_mols(sdf_paths):
+def member_label(line):
+    parts = line.split("\t")
+    if len(parts) < 2 or not parts[1].startswith("InChI"):
+        return ""
+    return parts[3].strip() if len(parts) > 3 else ""
+
+
+def load_named_mols(sdf_path):
     lookup = {}
-    for path in sdf_paths:
-        if not os.path.isfile(path):
-            print(f"SDF file not found: {path}")
+    if not os.path.isfile(sdf_path):
+        print(f"SDF file not found: {sdf_path}")
+        return lookup
+    for mol in Chem.SDMolSupplier(sdf_path, removeHs=False):
+        if mol is None or not mol.HasProp("_Name"):
             continue
-        for mol in Chem.SDMolSupplier(path, removeHs=False):
-            if mol is None or not mol.HasProp("_Name"):
-                continue
-            name = mol.GetProp("_Name").strip()
-            if name and name not in lookup:
-                lookup[name] = mol
+        name = mol.GetProp("_Name").strip()
+        if name and name not in lookup:
+            lookup[name] = mol
     return lookup
 
 
@@ -83,7 +88,7 @@ def _write_mols(mols, out_path):
     print(f"Wrote {len(mols)} molecules to {out_path}")
 
 
-def passing_representative_names(groups, rep_lookup, passed_sdf, rejected_sdf):
+def passing_representative_names(groups, rep_lookup, passed_sdf):
     """Score each representative once. A missing structure does not pass."""
     rep_mols = []
     seen = set()
@@ -95,7 +100,7 @@ def passing_representative_names(groups, rep_lookup, passed_sdf, rejected_sdf):
         seen.add(name)
         rep_mols.append(mol)
 
-    passed, rejected = filter_molecules(rep_mols, passed_sdf, rejected_sdf)
+    passed, rejected_count = filter_molecules(rep_mols, passed_sdf)
     passed_names = {
         mol.GetProp("_Name").strip()
         for mol in passed
@@ -104,19 +109,16 @@ def passing_representative_names(groups, rep_lookup, passed_sdf, rejected_sdf):
     missing_reps = sum(
         1 for group in groups if rep_lookup.get(representative_name(group)) is None
     )
-    return passed_names, len(rep_mols), len(rejected), missing_reps
+    return passed_names, len(rep_mols), rejected_count, missing_reps
 
 
-def copy_group_structures(groups, passed_names, structure_lookup, passed_sdf, rejected_sdf):
-    """Copy every loaded member. The representative decides the whole group."""
+def copy_group_structures(groups, passed_names, structure_lookup, passed_sdf):
+    """Copy every loaded member of a passing group."""
     passed_mols = []
-    rejected_mols = []
     missing_members = 0
-    kept_groups = 0
     for group in groups:
-        keep = representative_name(group) in passed_names
-        if keep:
-            kept_groups += 1
+        if representative_name(group) not in passed_names:
+            continue
         for line in group:
             fields = member_fields(line)
             if not fields:
@@ -125,20 +127,16 @@ def copy_group_structures(groups, passed_names, structure_lookup, passed_sdf, re
             if mol is None:
                 missing_members += 1
                 continue
-            target = passed_mols if keep else rejected_mols
-            target.append(Chem.RemoveHs(mol))
+            passed_mols.append(Chem.RemoveHs(mol))
 
     _write_mols(passed_mols, passed_sdf)
-    _write_mols(rejected_mols, rejected_sdf)
-    print(f"Groups kept: {kept_groups}")
-    print(f"Groups filtered out: {len(groups) - kept_groups}")
     if missing_members:
         print(f"Group members missing from the structure SDF: {missing_members}")
-    return len(passed_mols), len(rejected_mols), missing_members
+    return len(passed_mols), missing_members
 
 
 def write_kept_groups(kept, output_txt):
-    """Write each passing group unchanged, enantiomer groups then epimer groups."""
+    """Write each passing group unchanged, including the enantiomer or epimer label."""
     paths.ensure_parent_dir(output_txt)
     with open(output_txt, "w") as handle:
         for index, group in enumerate(kept):
@@ -186,11 +184,6 @@ def map_uniprot_ids(filtered_txt, output_txt):
     return len(identifiers), len(unique_lines), count_without_uniprot
 
 
-def identifier_suffix(tag):
-    """m0, m1, and epimer tags such as E1P1;E1P2 are copied as written."""
-    return tag
-
-
 def generate_one_chiral_flip_ids(filtered_sdf_path, groups, output_txt):
     """One id per passed structure. The suffix is that ligand's group tag."""
     paths.ensure_parent_dir(output_txt)
@@ -213,7 +206,7 @@ def generate_one_chiral_flip_ids(filtered_sdf_path, groups, output_txt):
         if mol is None:
             continue
         name = mol.GetProp("_Name").strip() if mol.HasProp("_Name") else ""
-        suffix = identifier_suffix(tags.get(name, ""))
+        suffix = tags.get(name, "")
         if suffix:
             flip_ids.append(f"{name}_{suffix}")
         else:
@@ -238,6 +231,19 @@ def _member_count(groups):
     return sum(1 for group in groups for line in group if member_fields(line))
 
 
+def _label_counts(groups):
+    enantiomer = epimer = 0
+    for group in groups:
+        for line in group:
+            if not member_fields(line):
+                continue
+            if member_label(line) == "epimer":
+                epimer += 1
+            else:
+                enantiomer += 1
+    return enantiomer, epimer
+
+
 def _kept_groups(groups, passed_names):
     return [group for group in groups if representative_name(group) in passed_names]
 
@@ -256,38 +262,28 @@ def write_summary(summary_lines, summary_path):
 def run_all(skip_uniprot=False):
     start_time = time.time()
     os.makedirs(paths.DRUG_LIKENESS_DIR, exist_ok=True)
-    enantiomer_groups = parse_stereo_groups(paths.ENANTIOMERS_TXT)
-    epimer_groups = parse_stereo_groups(paths.EPIMERS_TXT)
-    groups = enantiomer_groups + epimer_groups
+    groups = parse_stereo_groups(paths.ONE_CHIRAL_FLIP_PAIRS_TXT)
+    read_enantiomer, read_epimer = _label_counts(groups)
 
     print("=== Step 1.2: Score each group from its representative structure ===")
     passed_names, scored_reps, rejected_reps, missing_reps = passing_representative_names(
         groups,
-        load_named_mols([
-            paths.ENANTIOMER_REPRESENTATIVE_SDF,
-            paths.EPIMER_REPRESENTATIVE_SDF,
-        ]),
+        load_named_mols(paths.ONE_CHIRAL_FLIP_PAIR_REPRESENTATIVE_SDF),
         paths.FILTERED_ENANTIOMER_REPRESENTATIVE_SDF,
-        paths.FILTERED_OUT_ENANTIOMER_REPRESENTATIVE_SDF,
     )
 
-    print("=== Step 1.2: Copy whole groups into the one_chiral_flip SDFs ===")
-    passed_structures, rejected_structures, missing_members = copy_group_structures(
+    print("=== Step 1.2: Copy passing groups into the one_chiral_flip SDF ===")
+    passed_structures, missing_members = copy_group_structures(
         groups,
         passed_names,
-        load_named_mols([
-            paths.ENANTIOMER_STRUCTURE_SDF,
-            paths.EPIMER_STRUCTURE_SDF,
-        ]),
+        load_named_mols(paths.ONE_CHIRAL_FLIP_PAIR_STRUCTURE_SDF),
         paths.FILTERED_ENANTIOMER_STRUCTURE_SDF,
-        paths.FILTERED_OUT_ENANTIOMER_STRUCTURE_SDF,
     )
 
     print("=== Step 1.2: Write the one_chiral_flip group index ===")
-    kept_enantiomers = _kept_groups(enantiomer_groups, passed_names)
-    kept_epimers = _kept_groups(epimer_groups, passed_names)
-    kept = kept_enantiomers + kept_epimers
+    kept = _kept_groups(groups, passed_names)
     write_kept_groups(kept, paths.FILTERED_ENANTIOMERS_TXT)
+    kept_enantiomer, kept_epimer = _label_counts(kept)
 
     uniprot_path = paths.FILTERED_ENANTIOMER_WITH_UNIPROT_TXT
     if skip_uniprot:
@@ -317,19 +313,20 @@ def run_all(skip_uniprot=False):
     summary_lines = [
         "=== One-chiral-flip drug-likeness summary ===",
         "",
-        f"One-chiral-center enantiomer groups read: {len(enantiomer_groups)} ({_member_count(enantiomer_groups)} entries)",
-        f"Epimer groups read: {len(epimer_groups)} ({_member_count(epimer_groups)} entries)",
+        f"One-chiral-flip groups read: {len(groups)} ({_member_count(groups)} entries)",
+        f"Enantiomer entries read: {read_enantiomer}",
+        f"Epimer entries read: {read_epimer}",
         "",
         f"Representatives scored: {scored_reps}",
         f"Representatives passed: {len(passed_names)}",
         f"Representatives filtered out: {rejected_reps}",
         f"Representatives missing from the SDF: {missing_reps}",
         "",
-        f"One-chiral-center enantiomer groups kept: {len(kept_enantiomers)} ({_member_count(kept_enantiomers)} entries)",
-        f"Epimer groups kept: {len(kept_epimers)} ({_member_count(kept_epimers)} entries)",
+        f"One-chiral-flip groups kept: {len(kept)} ({_member_count(kept)} entries)",
+        f"Enantiomer entries kept: {kept_enantiomer}",
+        f"Epimer entries kept: {kept_epimer}",
         f"Groups filtered out: {len(groups) - len(kept)} ({_member_count(groups) - _member_count(kept)} entries)",
         f"Structures written to the passed SDF: {passed_structures}",
-        f"Structures written to the filtered-out SDF: {rejected_structures}",
         f"Group members missing from the structure SDF: {missing_members}",
         "",
     ]

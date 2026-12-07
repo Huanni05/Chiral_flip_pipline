@@ -54,29 +54,22 @@ CHIRAL_RESULTS_DIR = os.path.join(BASE_DIR, "chiral_classification_results")
 CHIRAL_SDF_DIR = os.path.join(CHIRAL_RESULTS_DIR, "sdf")
 DRUG_LIKENESS_DIR = os.path.join(CHIRAL_RESULTS_DIR, "Drug_likeness_evaluation")
 
-# Step 1.1c inputs used by the drug-likeness filter.
-ENANTIOMER_STRUCTURE_SDF = os.path.join(CHIRAL_SDF_DIR, "one_chiral_center_enantiomer_structure.sdf")
-ENANTIOMER_REPRESENTATIVE_SDF = os.path.join(
-    CHIRAL_SDF_DIR, "one_chiral_center_enantiomer_representative.sdf"
+# Step 1.1c — one connectivity group for every one-chiral-flip member.
+ONE_CHIRAL_FLIP_PAIRS_TXT = os.path.join(CHIRAL_RESULTS_DIR, "one_chiral_flip_pairs.txt")
+ONE_CHIRAL_FLIP_PAIR_STRUCTURE_SDF = os.path.join(
+    CHIRAL_SDF_DIR, "one_chiral_flip_pair_structure.sdf"
 )
-ENANTIOMERS_TXT = os.path.join(CHIRAL_RESULTS_DIR, "one_chiral_center_enantiomers.txt")
-EPIMER_STRUCTURE_SDF = os.path.join(CHIRAL_SDF_DIR, "epimer_structure.sdf")
-EPIMER_REPRESENTATIVE_SDF = os.path.join(CHIRAL_SDF_DIR, "epimer_representative.sdf")
-EPIMERS_TXT = os.path.join(CHIRAL_RESULTS_DIR, "epimers.txt")
+ONE_CHIRAL_FLIP_PAIR_REPRESENTATIVE_SDF = os.path.join(
+    CHIRAL_SDF_DIR, "one_chiral_flip_pair_representative.sdf"
+)
 
 # Step 1.2–1.3 — one combined one_chiral_flip set (enantiomer groups, then epimer groups).
 # These constants keep their names so Alignment still imports them.
 FILTERED_ENANTIOMER_STRUCTURE_SDF = os.path.join(
     DRUG_LIKENESS_DIR, "one_chiral_flip_structure.sdf"
 )
-FILTERED_OUT_ENANTIOMER_STRUCTURE_SDF = os.path.join(
-    DRUG_LIKENESS_DIR, "filtered_out_one_chiral_flip_structure.sdf"
-)
 FILTERED_ENANTIOMER_REPRESENTATIVE_SDF = os.path.join(
     DRUG_LIKENESS_DIR, "one_chiral_flip_representative.sdf"
-)
-FILTERED_OUT_ENANTIOMER_REPRESENTATIVE_SDF = os.path.join(
-    DRUG_LIKENESS_DIR, "filtered_out_one_chiral_flip_representative.sdf"
 )
 FILTERED_ENANTIOMERS_TXT = os.path.join(CHIRAL_RESULTS_DIR, "one_chiral_flip.txt")
 FILTERED_ENANTIOMER_WITH_UNIPROT_TXT = os.path.join(
