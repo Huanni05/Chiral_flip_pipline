@@ -88,38 +88,35 @@ def filter_molecules(
 
     return filtered_mols, filtered_out_mols
 
-
 def get_uniprotID(identifiers):
     results = {}
-    session = requests.Session()
     base_entry_url = "https://data.rcsb.org/rest/v1/core/entry/"
     base_polymer_url = "https://data.rcsb.org/rest/v1/core/polymer_entity/"
-    for identifier in tqdm(identifiers):
-        pdb_id = identifier.split("_")[0]
-        chain_id = identifier.split("_")[2]
-        all_uniprot_ids = set()
-        all_chain_ids = set()
-        try:
-            response = session.get(base_entry_url + pdb_id)
-            response.raise_for_status()
-            entry_data = response.json()
-            polymer_entities = entry_data.get("rcsb_entry_container_identifiers", {}).get("polymer_entity_ids", [])
-            for entity_id in polymer_entities:
+    with requests.Session() as session:
+        for identifier in tqdm(identifiers):
+            parts = identifier.split("_")
+            pdb_id, chain_id = parts[0], parts[2]
+            uniprot_ids = set()
+            try:
+                r = session.get(base_entry_url + pdb_id)
+                r.raise_for_status()
+                entity_ids = r.json().get("rcsb_entry_container_identifiers", {}).get("polymer_entity_ids", [])
+            except requests.exceptions.RequestException:
+                results[identifier] = {"pdb_id": pdb_id, "chain_id": chain_id, "entity_id": None, "uniprot_ids": []}
+                continue
+            for entity_id in entity_ids:
                 try:
-                    poly_resp = session.get(f"{base_polymer_url}{pdb_id}/{entity_id}")
-                    poly_resp.raise_for_status()
-                    entity_data = poly_resp.json()
-                    chain_ids = entity_data.get("rcsb_polymer_entity_container_identifiers", {}).get("auth_asym_ids", [])
-                    for all_chains in chain_ids:
-                        if chain_id in all_chains:
-                            uniprot_ids = entity_data.get("rcsb_polymer_entity_container_identifiers", {}).get("uniprot_ids", [])
-                            all_uniprot_ids.update(uniprot_ids)
-                            all_chain_ids.update(chain_id)
+                    r = session.get(f"{base_polymer_url}{pdb_id}/{entity_id}")
+                    r.raise_for_status()
                 except requests.exceptions.RequestException:
                     continue
-        except requests.exceptions.RequestException:
-            results[identifier] = {"uniprot_ids": [], "chain_id": []}
-            continue
-        results[identifier] = {"pdb_id": pdb_id, "uniprot_ids": list(all_uniprot_ids), "chain_id": list(all_chain_ids)}
-    session.close()
+                ids = r.json().get("rcsb_polymer_entity_container_identifiers", {})
+                if chain_id in ids.get("auth_asym_ids", []):   # exact list membership
+                    uniprot_ids.update(ids.get("uniprot_ids") or [])
+                    break   # a chain belongs to exactly one entity
+            results[identifier] = {
+                "pdb_id": pdb_id,
+                "chain_id": chain_id,
+                "uniprot_ids": sorted(uniprot_ids),
+            }
     return results
