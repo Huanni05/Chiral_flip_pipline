@@ -20,17 +20,17 @@ FILTERED_ENANTIOMER_WITH_UNIPROT_TXT = preprocess_paths.FILTERED_ENANTIOMER_WITH
 PREPWIZARD_OUTPUT_DIR = preprocess_paths.PREPWIZARD_OUTPUT_DIR
 ONE_CHIRAL_FLIP_PDB_IDS = preprocess_paths.ONE_CHIRAL_FLIP_PDB_IDS
 
-# These names stay so existing readers follow the m-pair folders.
+# Group CSVs cover enantiomer and epimer pairs. pair_type tells them apart.
 PAIRED_ENANTIOMERS_DIR = preprocess_paths.ONE_CHIRAL_FLIP_GROUPS_DIR
 SINGLE_ENANTIOMERS_DIR = preprocess_paths.ONE_CHIRAL_FLIP_UNPAIRED_DIR
 GROUPING_SUMMARY = preprocess_paths.ONE_CHIRAL_FLIP_GROUPING_SUMMARY
 GROUP_MANIFEST = preprocess_paths.ONE_CHIRAL_FLIP_GROUP_MANIFEST
-PREP_PDB_DIR = os.path.join(ALIGNMENT_DIR_DATA, "Enantiomer_prep_pdbformat")
+PREP_PDB_DIR = os.path.join(ALIGNMENT_DIR_DATA, "one_chiral_flip_prep_pdbformat")
 PARSED_CHAIN_DIR = preprocess_paths.ONE_CHIRAL_FLIP_PARSED_CHAIN_DIR
 LIST_WITH_UNIPROT_ID = os.path.join(PARSED_CHAIN_DIR, "list_with_uniprot_id.txt")
 
-ALIGNED_STRUCTURES_DIR = os.path.join(ALIGNMENT_DIR_DATA, "paired_enantiomers_aligned_structures")
-LIGAND_EXTRACT_DIR = os.path.join(ALIGNMENT_DIR_DATA, "Enantiomer_aligned_structure_ligandextract")
+ALIGNED_STRUCTURES_DIR = os.path.join(ALIGNMENT_DIR_DATA, "one_chiral_flip_aligned_structures")
+LIGAND_EXTRACT_DIR = os.path.join(ALIGNMENT_DIR_DATA, "one_chiral_flip_aligned_ligandextract")
 LIGAND_EXTRACT_LOG = os.path.join(ALIGNMENT_DIR_DATA, "ligand_extractor_prep_errors.log")
 
 DB_IDS_WITH_M_LAYER = preprocess_paths.DB_IDS_WITH_M_LAYER

@@ -146,8 +146,8 @@ def _alignment_result(config: PipelineConfig) -> dict[str, Any]:
     paired = grouping / "one_chiral_flip_groups"
     single = grouping / "one_chiral_flip_unpaired"
     parsed = align / "one_chiral_flip_parsed_chain"
-    aligned = align / "paired_enantiomers_aligned_structures"
-    ligand_extract = align / "Enantiomer_aligned_structure_ligandextract"
+    aligned = align / "one_chiral_flip_aligned_structures"
+    ligand_extract = align / "one_chiral_flip_aligned_ligandextract"
     grouping_summary_path = grouping / "grouping_summary.txt"
 
     grouping_text = _read_text(grouping_summary_path)

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Score unique X-ray PDB codes with the local EDIAscorer.
 #
-# PDB codes are read from filenames in Data/Alignment/Enantiomer_prep_pdbformat.
+# PDB codes are read from filenames in Data/Alignment/one_chiral_flip_prep_pdbformat.
 # The deposited model is the official mmCIF from RCSB. A 2Fo-Fc CCP4 map is
 # built with gemmi, then EDIAscorer writes structure scores, atom scores, and
 # an annotated mmCIF under Data/EDIA_analysis.
@@ -19,7 +19,7 @@ set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DATA_DIR="$(cd "${SCRIPT_DIR}/../Data" && pwd)"
-PREP_PDB_DIR="${DATA_DIR}/Alignment/Enantiomer_prep_pdbformat"
+PREP_PDB_DIR="${DATA_DIR}/Alignment/one_chiral_flip_prep_pdbformat"
 EDIA_DIR="${DATA_DIR}/EDIA_analysis"
 OUTPUT_DIR="${EDIA_DIR}/edia_outputs"
 STRUCT_DIR="${OUTPUT_DIR}/structure_scores"

@@ -91,7 +91,7 @@ def download_result_file(url, output_dir="edia_outputs"):
 
 if __name__ == "__main__":
     edia_dir = "../Data/EDIA_analysis"
-    prep_pdb_dir = "../Data/Alignment/Enantiomer_prep_pdbformat"
+    prep_pdb_dir = "../Data/Alignment/one_chiral_flip_prep_pdbformat"
     pdb_list_path = os.path.join(edia_dir, "pdb_id_edia_list.txt")
 
     os.makedirs(edia_dir, exist_ok=True)

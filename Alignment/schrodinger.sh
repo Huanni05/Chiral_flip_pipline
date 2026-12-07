@@ -11,9 +11,9 @@ DATA_DIR="$(select_pipeline_data_dir)"
 WORK_DIR="${DATA_DIR}"
 
 ALIGNMENT_DIR="${WORK_DIR}/Alignment"
-PREP_PDB_DIR="${ALIGNMENT_DIR}/Enantiomer_prep_pdbformat"
+PREP_PDB_DIR="${ALIGNMENT_DIR}/one_chiral_flip_prep_pdbformat"
 PARSED_CHAIN_DIR="${ALIGNMENT_DIR}/one_chiral_flip_parsed_chain"
-ALIGNED_DIR="${ALIGNMENT_DIR}/paired_enantiomers_aligned_structures"
+ALIGNED_DIR="${ALIGNMENT_DIR}/one_chiral_flip_aligned_structures"
 LIST_WITH_UNIPROT_ID="${PARSED_CHAIN_DIR}/list_with_uniprot_id.txt"
 REFERENCE_OUTPUT_FILE="${ALIGNED_DIR}/selected_reference_structures.txt"
 ERROR_LOG_FILE="${ALIGNED_DIR}/errors_alignment.log"
@@ -51,7 +51,7 @@ fi
 
 if [[ ! -f "$LIST_WITH_UNIPROT_ID" ]]; then
     echo "Error: list file not found: $LIST_WITH_UNIPROT_ID" >&2
-    echo "Run Alignment/group_and_parse_chains.py first (steps 2.1-2.2)." >&2
+    echo "Run Alignment/parse_chains.py first (steps 2.1-2.2)." >&2
     exit 1
 fi
 

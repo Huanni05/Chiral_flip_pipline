@@ -21,7 +21,7 @@ ALIGNMENT_DATA_DIR = os.path.join(BASE_DIR, "Alignment")
 GROUP_MANIFEST = preprocess_paths.ONE_CHIRAL_FLIP_GROUP_MANIFEST
 
 # Aligned structures from the Alignment stage
-ALIGNED_STRUCTURES_DIR = os.path.join(BASE_DIR, "Alignment", "paired_enantiomers_aligned_structures")
+ALIGNED_STRUCTURES_DIR = os.path.join(BASE_DIR, "Alignment", "one_chiral_flip_aligned_structures")
 PAIRED_ENANTIOMERS_DIR = preprocess_paths.ONE_CHIRAL_FLIP_M_PAIRS_DIR
 
 # Inputs from Data/

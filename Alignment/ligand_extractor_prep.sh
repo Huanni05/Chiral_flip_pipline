@@ -11,9 +11,9 @@ DATA_DIR="$(select_pipeline_data_dir)"
 WORK_DIR="${DATA_DIR}"
 
 ALIGNMENT_DIR="${WORK_DIR}/Alignment"
-ALIGNED_STRUCTURE_PDB_DIR="${ALIGNMENT_DIR}/paired_enantiomers_aligned_structures"
-LIGAND_OUT_BASE_DIR="${ALIGNMENT_DIR}/Enantiomer_aligned_structure_ligandextract"
-PAIRED_ENANTIOMERS_DIR="${WORK_DIR}/chiral_classification_results/Uniprot_grouping/one_chiral_flip_groups"
+ALIGNED_STRUCTURE_PDB_DIR="${ALIGNMENT_DIR}/one_chiral_flip_aligned_structures"
+LIGAND_OUT_BASE_DIR="${ALIGNMENT_DIR}/one_chiral_flip_aligned_ligandextract"
+ONE_CHIRAL_FLIP_GROUPS_DIR="${WORK_DIR}/chiral_classification_results/Uniprot_grouping/one_chiral_flip_groups"
 LigandExtractor_newversion="${SCRIPT_DIR}/LigandExtractor_1.0.1/LigandExtractor"
 LOG_FILE="${ALIGNMENT_DIR}/ligand_extractor_prep_errors.log"
 
@@ -53,9 +53,9 @@ if [ ! -x "$LigandExtractor_newversion" ]; then
     exit 1
 fi
 
-if [[ ! -d "$PAIRED_ENANTIOMERS_DIR" ]] || [[ -z "$(find "$PAIRED_ENANTIOMERS_DIR" -name '*.csv' -print -quit 2>/dev/null)" ]]; then
-    echo "Error: no paired enantiomer CSVs in $PAIRED_ENANTIOMERS_DIR" >&2
-    echo "Run Alignment steps 2.1-2.2 first." >&2
+if [[ ! -d "$ONE_CHIRAL_FLIP_GROUPS_DIR" ]] || [[ -z "$(find "$ONE_CHIRAL_FLIP_GROUPS_DIR" -name '*.csv' -print -quit 2>/dev/null)" ]]; then
+    echo "Error: no one-chiral-flip group CSVs in $ONE_CHIRAL_FLIP_GROUPS_DIR" >&2
+    echo "Run Data_preprocess/group_one_chiral_flip.py first." >&2
     exit 1
 fi
 
@@ -64,12 +64,12 @@ while IFS= read -r full_id; do
     [[ -z "$full_id" ]] && continue
     paired_ligand_ids+=("$full_id")
 done < <(
-    PAIRED_ENANTIOMERS_DIR="$PAIRED_ENANTIOMERS_DIR" "$PYTHON" - <<'PY'
+    ONE_CHIRAL_FLIP_GROUPS_DIR="$ONE_CHIRAL_FLIP_GROUPS_DIR" "$PYTHON" - <<'PY'
 import csv
 import glob
 import os
 
-paired_dir = os.environ["PAIRED_ENANTIOMERS_DIR"]
+paired_dir = os.environ["ONE_CHIRAL_FLIP_GROUPS_DIR"]
 ids = set()
 for path in sorted(glob.glob(os.path.join(paired_dir, "*.csv"))):
     with open(path, newline="") as f:
@@ -88,8 +88,8 @@ PY
 )
 
 if [[ ${#paired_ligand_ids[@]} -eq 0 ]]; then
-    echo "Warning: no paired ligand IDs found in $PAIRED_ENANTIOMERS_DIR"
-    echo "$(date): No paired ligand IDs in $PAIRED_ENANTIOMERS_DIR" >> "$LOG_FILE"
+    echo "Warning: no ligand IDs found in $ONE_CHIRAL_FLIP_GROUPS_DIR"
+    echo "$(date): No ligand IDs in $ONE_CHIRAL_FLIP_GROUPS_DIR" >> "$LOG_FILE"
 else
 for full_id in "${paired_ligand_ids[@]}"; do
     IFS='_' read -r pdb_id het chain resseq rest <<< "$full_id"

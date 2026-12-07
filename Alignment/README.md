@@ -26,7 +26,7 @@ Needs BioPython, a licensed Schrödinger install (`structconvert`, `structalign`
 
 | Step | Script | Output |
 |------|--------|--------|
-| 2.1–2.2 | `group_and_parse_chains.py` | MAE→PDB, chain PDBs for enantiomer and epimer groups |
+| 2.1–2.2 | `parse_chains.py` | MAE→PDB, chain PDBs for enantiomer and epimer groups |
 | 2.3 | `schrodinger.sh` | Aligned PDBs |
 | 2.4 | `ligand_extractor_prep.sh` | Ligand SDFs |
 
@@ -49,10 +49,10 @@ grouping_summary.txt
 Alignment (`Data/Alignment/`):
 
 ```
-Enantiomer_prep_pdbformat/                   # 2.1
-one_chiral_flip_parsed_chain/               # 2.2 both pair types
-paired_enantiomers_aligned_structures/       # 2.3 both pair types
-Enantiomer_aligned_structure_ligandextract/  # 2.4
+one_chiral_flip_prep_pdbformat/          # 2.1
+one_chiral_flip_parsed_chain/            # 2.2 both pair types
+one_chiral_flip_aligned_structures/      # 2.3 both pair types
+one_chiral_flip_aligned_ligandextract/   # 2.4 both pair types
 ```
 
 Next: [Pharmacophore generation](../Pharmacophore_generation_after_alignment/README.md)

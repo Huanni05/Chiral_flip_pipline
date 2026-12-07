@@ -139,7 +139,7 @@ elif [[ -z "${SCHRODINGER:-}" ]]; then
     echo "Set SCHRODINGER or use --skip-mae-convert if PDBs already exist." >&2
     exit 1
 fi
-"$PYTHON" "${ALIGNMENT_DIR}/group_and_parse_chains.py" "${GROUP_ARGS[@]}"
+"$PYTHON" "${ALIGNMENT_DIR}/parse_chains.py" "${GROUP_ARGS[@]}"
 
 if [[ "$SKIP_STRUCTALIGN" -eq 1 ]]; then
     step "Step 2.3: Skipped - structalign disabled"
@@ -162,8 +162,8 @@ step "Alignment pipeline finished"
 echo "Outputs are under: ${DATA_DIR}/Alignment/"
 echo "  chiral_classification_results/Uniprot_grouping/   grouped in preprocess"
 echo "  one_chiral_flip_parsed_chain/             step 2.2"
-echo "  paired_enantiomers_aligned_structures/    step 2.3"
-echo "  Enantiomer_aligned_structure_ligandextract/ step 2.4"
-echo "Prep PDB (MAE conversion): ${DATA_DIR}/Alignment/Enantiomer_prep_pdbformat/"
+echo "  one_chiral_flip_aligned_structures/       step 2.3"
+echo "  one_chiral_flip_aligned_ligandextract/  step 2.4"
+echo "Prep PDB (MAE conversion): ${DATA_DIR}/Alignment/one_chiral_flip_prep_pdbformat/"
 echo ""
 echo "Next: bash run_pharmacophore.sh"

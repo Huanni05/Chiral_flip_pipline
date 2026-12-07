@@ -1,6 +1,6 @@
 # EDIA analysis
 
-Score the electron-density support of each X-ray structure used in the enantiomer set. PDB codes come from filenames in [`../Data/Alignment/Enantiomer_prep_pdbformat/`](../Data/Alignment/Enantiomer_prep_pdbformat/). The code is the part of the filename before the first `_`. Those prep files are only an ID list. The structure that is scored is the official deposited mmCIF from RCSB.
+Score the electron-density support of each X-ray structure used in the one-chiral-flip set. PDB codes come from filenames in [`../Data/Alignment/one_chiral_flip_prep_pdbformat/`](../Data/Alignment/one_chiral_flip_prep_pdbformat/). The code is the part of the filename before the first `_`. Those prep files are only an ID list. The structure that is scored is the official deposited mmCIF from RCSB.
 
 Scripts in this folder write under [`../Data/EDIA_analysis/`](../Data/EDIA_analysis/).
 

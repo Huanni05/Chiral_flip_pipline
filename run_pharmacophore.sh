@@ -44,8 +44,8 @@ Run pharmacophore generation for paired enantiomers (steps 3.1-3.2).
 
 Prerequisite: complete Alignment (steps 2.1-2.4), especially:
   Data/chiral_classification_results/Uniprot_grouping/one_chiral_flip_groups/
-  Data/Alignment/paired_enantiomers_aligned_structures/
-  Data/Alignment/Enantiomer_aligned_structure_ligandextract/
+  Data/Alignment/one_chiral_flip_aligned_structures/
+  Data/Alignment/one_chiral_flip_aligned_ligandextract/
   Data/one_chiral_flip_ids.txt
 
 Existing canonical SDFs, PML files, and interaction TSVs are skipped.
@@ -96,12 +96,12 @@ require_alignment_inputs() {
         echo "Missing: ${DATA_DIR}/chiral_classification_results/Uniprot_grouping/one_chiral_flip_groups/"
         missing=1
     fi
-    if [[ ! -d "${ALIGNMENT_DIR}/paired_enantiomers_aligned_structures" ]]; then
-        echo "Missing: ${DATA_DIR}/Alignment/paired_enantiomers_aligned_structures/"
+    if [[ ! -d "${ALIGNMENT_DIR}/one_chiral_flip_aligned_structures" ]]; then
+        echo "Missing: ${DATA_DIR}/Alignment/one_chiral_flip_aligned_structures/"
         missing=1
     fi
-    if [[ ! -d "${ALIGNMENT_DIR}/Enantiomer_aligned_structure_ligandextract" ]]; then
-        echo "Missing: ${DATA_DIR}/Alignment/Enantiomer_aligned_structure_ligandextract/"
+    if [[ ! -d "${ALIGNMENT_DIR}/one_chiral_flip_aligned_ligandextract" ]]; then
+        echo "Missing: ${DATA_DIR}/Alignment/one_chiral_flip_aligned_ligandextract/"
         missing=1
     fi
     if [[ ! -f "${DATA_DIR}/one_chiral_flip_ids.txt" ]]; then

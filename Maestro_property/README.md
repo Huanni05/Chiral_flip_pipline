@@ -17,7 +17,7 @@ This script does not use `run_maestro_property.sh`. That shell script only launc
 
 ### Steps performed
 
-1. **PDB → MAE** — convert each file in `Data/Alignment/paired_enantiomers_aligned_structures/` using Schrödinger `structconvert`. Existing outputs in `converted_mae/` are reused and not re-converted (use `--overwrite` to force reconversion).
+1. **PDB → MAE** — convert each file in `Data/Alignment/one_chiral_flip_aligned_structures/` using Schrödinger `structconvert`. Existing outputs in `converted_mae/` are reused and not re-converted (use `--overwrite` to force reconversion).
 2. **Property editing** — for each aligned structure (e.g. `rot-g000001_b55a025257_4tyb_chain_D`), assign Maestro user properties from the paired-enantiomer group CSVs.
 
 ### Maestro user properties
@@ -48,7 +48,7 @@ For structures like `rot-1ks7_prepped.pdb` or `9fa6_prepped_copied.pdb`:
 
 | Path | Source |
 |------|--------|
-| `Data/Alignment/paired_enantiomers_aligned_structures/` | Alignment step 2.3 |
+| `Data/Alignment/one_chiral_flip_aligned_structures/` | Alignment step 2.3 |
 | `Data/chiral_classification_results/Uniprot_grouping/one_chiral_flip_groups/` | One CSV per group. Enantiomer rows supply `s_user_ID`. |
 | `Data_ready_to_zip/Data_set/Manual_curation_categories_include_invalid_groups.csv` | Tab-separated curation table. `ID` is a list of instance ids; `category_manual_check` is the previous category |
 | `Data/EDIA_analysis/user_id_ediam.csv` | Lookup table from `EDIA_analysis/lookup_edia_scores.py`. Rows supply `s_user_EDIAm`. |
