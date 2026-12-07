@@ -143,11 +143,23 @@ If `one_chiral_flip_with_uniprot.txt` already exists, this step does not query U
 
 Both pair types are written to `chiral_classification_results/Uniprot_grouping/one_chiral_flip_groups/`. Each CSV has `pair_type` `enantiomer` or `epimer`. Ligands with no UniProt id are left out.
 
-An enantiomer group needs the same UniProt id and the same InChI before `/m`, so the `/t` signs match and only `/m` differs. It is kept only when both `m0` and `m1` are present. `1bnm_AL8_A_555` (`m0`) and `1bnv_AL7_A_555` (`m1`) share UniProt `P00918` and are alignment group `g000081`. The same two InChIs on a different UniProt id would be a different group. A lone `m0`, or a ligand with no `/m` layer, goes to `one_chiral_flip_unpaired/`.
+Enantiomer group:
 
-An epimer group does not need `m0` and `m1`. It stays inside one classification block and needs the same UniProt id and the same InChI before `/t`. A `P` number is a link only when two different `E` numbers carry it. `6jr2_36J_A_301` and `6jr2_36J_B_301` are both `/t12-,14+/m0/s1` with tag `E1P1`. `6jr5_ZHB_A_301`, `6jr5_ZHB_B_301`, `6jrb_ZHB_A_301`, and `6jrb_ZHB_B_301` are `/t12-,14-/m0/s1` with tag `E2P1`. All six share UniProt `A0A0N9XBU7` and are alignment group `g000329`, even though none is `/m1`. The repeated `E2P1` rows stay because `E1P1` is present. `P1` with only `E1` is not a link. The `1v00` / `4u5k` / `5d5a` epimer block has no UniProt id, so it is not an alignment group. `6igz_8CT_F_302` and `6igz_8CT_7_321` are one classification pair, but their UniProt ids are `A0A4V8H008` and `A0A4V8H001`, so they are not aligned together. The same `E`/`P` tags in another classification block are not the same pair, because `P` numbers restart in every block. Alignment aligns both the enantiomer groups and the epimer groups that pass these checks.
+- Same UniProt id.
+- Same InChI before `/m`, so the `/t` signs match and only `/m` differs.
+- Both `m0` and `m1` are present.
+- `1bnm_AL8_A_555` (`m0`) and `1bnv_AL7_A_555` (`m1`) share UniProt `P00918` and are alignment group `g000081`.
+- The same two InChIs on a different UniProt id are a different group.
+- A lone `m0`, or a ligand with no `/m` layer, goes to `one_chiral_flip_unpaired/`.
 
-`one_chiral_flip_pdb_ids.txt` lists the lowercase PDB ids from both pair types, including `1bnm`, `1bnv`, `6jr2`, and `6jr5`.
+Epimer group:
+
+- Does not need both `m0` and `m1`.
+- Stays inside one classification block. `P` numbers restart in every block, so the same `E`/`P` tags in another block are not the same pair.
+- Same UniProt id and the same InChI before `/t`.
+- A `P` number is a link only when two different `E` numbers carry it. `P1` with only `E1` is not a link.
+- Repeated copies of one tag stay when the other side of that pair is present.
+- `6jr2_36J_A_301` and `6jr2_36J_B_301` are both `/t12-,14+/m0/s1` with tag `E1P1`. `6jr5_ZHB_A_301`, `6jr5_ZHB_B_301`, `6jrb_ZHB_A_301`, and `6jrb_ZHB_B_301` are `/t12-,14-/m0/s1` with tag `E2P1`. All six share UniProt `A0A0N9XBU7` and are alignment group `g000329`. None of them is `/m1`.
 
 ### 1.4 Protein preparation
 
