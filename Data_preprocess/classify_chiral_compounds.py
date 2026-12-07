@@ -8,19 +8,11 @@ from rdkit import Chem
 
 import paths
 
-
-# ============================================================================
-# Configuration
-# ============================================================================
-
 inchi_path = paths.ALL_INCHIS_DICT
 output_dir = paths.CHIRAL_RESULTS_DIR
 sdf_path = paths.MERGED_LIGANDS_SDF
 sdf_output_dir = paths.CHIRAL_SDF_DIR
 
-# ============================================================================
-# SDF Utilities
-# ============================================================================
 
 def load_mol_lookup(sdf_file):
     if not os.path.exists(sdf_file):
@@ -37,22 +29,8 @@ def load_mol_lookup(sdf_file):
     print(f"Loaded {len(lookup)} molecules into lookup from {sdf_file}")
     return lookup
 
-# ============================================================================
-# Write SDF helpers
-# ============================================================================
 
-def collect_entries_from_pairs(pairs):
-    """Flatten pairs into unique (key, inchi) items, preferring first occurrence."""
-    entries = {}
-    for key1, inchi1, key2, inchi2 in pairs:
-        if key1 not in entries:
-            entries[key1] = inchi1
-        if key2 not in entries:
-            entries[key2] = inchi2
-    return list(entries.items())
-
-
-def write_structures(entries, mol_lookup, out_path, key_props=None, label="structures", total_count=None):
+def write_structures(entries, mol_lookup, out_path, key_props=None, label="structures"):
     writer = Chem.SDWriter(out_path)
     written = 0
     missing = 0
@@ -62,71 +40,45 @@ def write_structures(entries, mol_lookup, out_path, key_props=None, label="struc
             missing += 1
             continue
         if inchi_val:
-            try:
-                mol.SetProp("InChI", inchi_val)
-            except Exception:
-                pass
+            mol.SetProp("InChI", inchi_val)
         if key_props and key in key_props:
             for prop, val in key_props[key].items():
-                try:
-                    mol.SetProp(prop, str(val))
-                except Exception:
-                    pass
+                mol.SetProp(prop, str(val))
         writer.write(mol)
         written += 1
     writer.close()
-    if total_count is not None and total_count > 0:
-        percentage = written / total_count * 100
-        print(f"{label} written: {written} ({percentage:.2f}%) (missing: {missing}) -> {out_path}")
-    else:
-        print(f"{label} written: {written} (missing: {missing}) -> {out_path}")
+    print(f"{label} written: {written} (missing: {missing}) -> {out_path}")
     return out_path
 
-# ============================================================================
-# Utility Functions for InChI Parsing
-# ============================================================================
 
 def extract_t_layer(inchi):
-    """Extract the /t layer content from an InChI string."""
     t_match = re.search(r'/t([^/]+)', inchi)
     return t_match.group(1) if t_match else None
 
 
 def extract_m_layer(inchi):
-    """Extract the /m layer content from an InChI string."""
     m_match = re.search(r'/m([^/]+)', inchi)
     return m_match.group(1) if m_match else None
 
 
 def get_base_structure(inchi):
-    """Extract the base structure (everything before /t layer) from an InChI string."""
-    if '/t' in inchi:
-        return inchi.split('/t')[0]
-    else:
-        return inchi
+    return inchi.split('/t')[0]
 
-
-# ============================================================================
-# Filtering Functions
-# ============================================================================
 
 def filter_entries(inchi_dict):
     no_stereo_count = 0
     undefined_stereo_entries = []
     remaining_entries = {}
-    
+
     print("\n=== Step 1: Filtering entries ===")
     for key, inchi in inchi_dict.items():
         if '/t' not in inchi:
             no_stereo_count += 1
             continue
-        # Check if /t layer contains "?"
-        if '/t' in inchi:
-            t_match = re.search(r'/t([^/]+)', inchi)
-            if t_match and '?' in t_match.group(1):
-                undefined_stereo_entries.append((key, inchi))
-                continue
-        # Keep for further processing
+        t_layer = extract_t_layer(inchi)
+        if t_layer and '?' in t_layer:
+            undefined_stereo_entries.append((key, inchi))
+            continue
         remaining_entries[key] = inchi
     
     print(f"Entries without stereochemistry: {no_stereo_count}")
@@ -135,10 +87,6 @@ def filter_entries(inchi_dict):
     
     return no_stereo_count, undefined_stereo_entries, remaining_entries
 
-
-# ============================================================================
-# Grouping Functions
-# ============================================================================
 
 def group_by_structure(remaining_entries):
     print("\n=== Step 2: Grouping by structure ===")
@@ -152,313 +100,432 @@ def group_by_structure(remaining_entries):
     return structure_groups
 
 
-def find_enantiomer_pairs(group):
-    enantiomer_pairs = []
-    # Compare all pairs in the group to find all enantiomer relationships
-    for i, (key1, inchi1) in enumerate(group):
-        t1 = extract_t_layer(inchi1)
-        m1 = extract_m_layer(inchi1)
-        for j, (key2, inchi2) in enumerate(group[i+1:], start=i+1):
-            t2 = extract_t_layer(inchi2)
-            m2 = extract_m_layer(inchi2)
-            # Check for enantiomers: same including /t, different /m
-            if t1 is not None and t2 is not None and t1 == t2:
-                if m1 != m2:  # Different /m layers (including one None)
-                    enantiomer_pairs.append((key1, inchi1, key2, inchi2))
-    
-    return enantiomer_pairs
-
-def find_diastereomer_pairs(group):
-    diastereomer_pairs = []
-    for i, (key1, inchi1) in enumerate(group):
-        t1 = extract_t_layer(inchi1)
-        # if t1 is None:
-        #     continue
-        for j, (key2, inchi2) in enumerate(group[i+1:], start=i+1):
-            t2 = extract_t_layer(inchi2)
-            # if t2 is None:
-            #     continue
-            # Check for diastereomers: different /t content
-            if t1 != t2:
-                diastereomer_pairs.append((key1, inchi1, key2, inchi2))
-    return diastereomer_pairs
+def extract_s_layer(inchi):
+    s_match = re.search(r'/s([^/]+)', inchi)
+    return s_match.group(1) if s_match else None
 
 
-def classify_within_groups(structure_groups):
-    print("\n=== Step 3: Classifying within groups ===")
-    enantiomer_pairs = []
-    diastereomer_pairs = []
-    identical_entries = []
-    ungrouped_count = 0
-    
-    for base_structure, group in structure_groups.items():
-        if len(group) == 1:
-            # Single entry in group - treat as identical
-            key, inchi = group[0]
-            identical_entries.append((key, inchi))
+def has_only_absolute_stereo(inchi):
+    """/s1, or a missing /s layer, is absolute. /s2 and /s3 are not compared."""
+    s_layer = extract_s_layer(inchi)
+    if s_layer is None:
+        return True
+    parts = [part for part in s_layer.split(';') if part != '']
+    return bool(parts) and all(part == '1' for part in parts)
+
+
+def parse_t_signs(t_layer):
+    """(atom, sign) pairs, or None when /t is not one simple sign list."""
+    if not t_layer or ';' in t_layer:
+        return None
+    signs = []
+    for token in t_layer.split(','):
+        token = token.strip()
+        if not token:
             continue
-        # Track which entries have been paired
-        paired_keys = set()
-        # Group by full InChI to find identicals
-        inchi_groups = defaultdict(list)
-        for key, inchi in group:
-            inchi_groups[inchi].append(key)
-        distinct_inchis = len(inchi_groups)
-        # If only one distinct InChI, mark all as identical and skip stereo classification
-        if distinct_inchis == 1:
-            for inchi_val, keys in inchi_groups.items():
-                for key in keys:
-                    identical_entries.append((key, inchi_val))
-                    paired_keys.add(key)
-            continue
-        # If multiple distinct InChIs, skip recording identical duplicates; classify using full group
-        classification_group = group
-        group_enantiomer_pairs = find_enantiomer_pairs(classification_group)
-        for key1, inchi1, key2, inchi2 in group_enantiomer_pairs:
-            enantiomer_pairs.append((key1, inchi1, key2, inchi2))
-            paired_keys.add(key1)
-            paired_keys.add(key2)
-        
-        # Find all diastereomer pairs (can have duplicates with enantiomer pairs)
-        group_diastereomer_pairs = find_diastereomer_pairs(classification_group)
-        for key1, inchi1, key2, inchi2 in group_diastereomer_pairs:
-            diastereomer_pairs.append((key1, inchi1, key2, inchi2))
-            paired_keys.add(key1)
-            paired_keys.add(key2)
-        
-        # All remaining entries go to ungrouped
-        for key, inchi in group:
-            if key not in paired_keys:
-                ungrouped_count += 1
-    
-    print(f"Enantiomer pairs found: {len(enantiomer_pairs)}")
-    print(f"Diastereomer pairs found: {len(diastereomer_pairs)}")
-    print(f"Identical entries: {len(identical_entries)}")
-    print(f"Ungrouped entries: {ungrouped_count}")
-    
-    return enantiomer_pairs, diastereomer_pairs, identical_entries
+        match = re.fullmatch(r'(\d+)([+-])', token)
+        if not match:
+            return None
+        signs.append((int(match.group(1)), match.group(2)))
+    return signs or None
 
 
-# ============================================================================
-# Enantiomer Grouping Functions
-# ============================================================================
-def group_enantiomers(enantiomer_pairs, enantiomer_set):
-    print("\n=== Grouping enantiomers ===")
-    enantiomer_entry_map = {}
-    unique_enantiomer_pairs = []
-    
-    # Build a map of all unique enantiomer pairs (using deduplicated set)
-    # This ensures we only process pairs that were actually written to file
-    for key1, inchi1, key2, inchi2 in enantiomer_pairs:
-        pair_key = tuple(sorted([key1, key2]))
-        if pair_key in enantiomer_set:
-            unique_enantiomer_pairs.append((key1, key2))
-            enantiomer_entry_map[key1] = (key1, inchi1)
-            enantiomer_entry_map[key2] = (key2, inchi2)
-    
-    # Use union-find (disjoint set union) to group connected enantiomers
-    # This algorithm handles transitive relationships automatically:
-    # - If A-B is a pair, A and B are in the same group
-    # - If B-C is a pair, B and C are in the same group
-    # - Therefore, A, B, C are all in the same group
-    parent = {}
-    
+def normalized_sign_map(inchi):
+    """Tetrahedral signs after /m. /m1 flips every sign; /m0 or a missing /m does not."""
+    signs = parse_t_signs(extract_t_layer(inchi))
+    if signs is None:
+        return None
+    m_layer = extract_m_layer(inchi)
+    if m_layer not in (None, '0', '1'):
+        return None
+    if m_layer == '1':
+        signs = [(atom, '-' if sign == '+' else '+') for atom, sign in signs]
+    return dict(signs)
+
+
+def normalized_diff_count(inchi_a, inchi_b):
+    """Centers that differ after /m, or None when the atom sets cannot be compared."""
+    signs_a = normalized_sign_map(inchi_a)
+    signs_b = normalized_sign_map(inchi_b)
+    if signs_a is None or signs_b is None or set(signs_a) != set(signs_b):
+        return None
+    return sum(1 for atom in signs_a if signs_a[atom] != signs_b[atom])
+
+
+def center_count(inchi):
+    signs = normalized_sign_map(inchi)
+    if signs is None:
+        return None
+    return len(signs)
+
+
+def _new_result():
+    return {
+        "identical": [],
+        "one_center_enantiomer_groups": [],
+        "epimer_groups": [],
+        "multi_center_enantiomer_groups": [],
+        "other_diastereomer_groups": [],
+        "non_absolute_groups": [],
+        "unparsed_groups": [],
+    }
+
+
+def _member_record(reps, member_indexes, links):
+    members = []
+    for index in member_indexes:
+        rep = reps[index]
+        for key in rep["keys"]:
+            members.append((key, rep["inchi"]))
+    return {
+        "members": members,
+        "links": [(reps[a]["inchi"], reps[b]["inchi"]) for a, b in links],
+    }
+
+
+def _classify_distinct_reps(reps):
+    """One-center differences are links. A full sign flip is a mirror pair.
+
+    Unequal stereocenter sets are left unlinked and become diastereomers.
+    """
+    link_set = set()
+    mirror_pairs = set()
+    for i in range(len(reps)):
+        for j in range(i + 1, len(reps)):
+            diff = normalized_diff_count(reps[i]["inchi"], reps[j]["inchi"])
+            if diff is None:
+                # Different stereocenter sets: diastereomers, no link.
+                continue
+            n_centers = reps[i]["n_centers"]
+            if diff == 1:
+                link_set.add((i, j))
+            elif n_centers >= 2 and diff == n_centers:
+                mirror_pairs.add((i, j))
+
+    parent = list(range(len(reps)))
+
     def find(x):
-        """
-        Find the root of x with path compression.
-        
-        Implemented iteratively with cycle detection to avoid runaway recursion
-        if upstream data creates cycles (e.g., corrupted parent pointers or
-        non-reflexive keys).
-        """
-        if x not in parent:
-            parent[x] = x
-        path = []
-        cur = x
-        seen = set()
-        while True:
-            if cur not in parent:
-                parent[cur] = cur
-            nxt = parent[cur]
-            # Normal root found
-            if nxt == cur:
-                root = cur
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(a, b):
+        root_a, root_b = find(a), find(b)
+        if root_a != root_b:
+            parent[root_b] = root_a
+
+    for a, b in link_set:
+        union(a, b)
+
+    components = defaultdict(list)
+    for i in range(len(reps)):
+        components[find(i)].append(i)
+
+    linked_groups = []
+    leftovers = []
+    for members in components.values():
+        if len(members) == 1:
+            leftovers.append(members[0])
+        else:
+            root = find(members[0])
+            component_links = [(a, b) for a, b in link_set if find(a) == root]
+            linked_groups.append((members, component_links))
+
+    return linked_groups, leftovers, mirror_pairs
+
+
+def classify_structure_groups(structure_groups):
+    """Identical, one-center enantiomer, epimer, mirror pair, or other diastereomer."""
+    print("\n=== Step 3: Classifying within groups ===")
+    result = _new_result()
+    compared = 0
+
+    for group in structure_groups.values():
+        by_inchi = defaultdict(list)
+        for key, inchi in group:
+            by_inchi[inchi].append(key)
+
+        if len(by_inchi) == 1:
+            result["identical"].extend(group)
+            continue
+
+        if not all(has_only_absolute_stereo(inchi) for inchi in by_inchi):
+            result["non_absolute_groups"].append({"members": list(group)})
+            continue
+
+        reps = []
+        unparsed = False
+        for inchi, keys in by_inchi.items():
+            n_centers = center_count(inchi)
+            if n_centers is None:
+                unparsed = True
                 break
-            seen.add(cur)
-            path.append(cur)
-            cur = nxt
-        # Path compression
-        for node in path:
-            parent[node] = root
-        return root
-    
-    def union(x, y):
-        """Union two elements into the same group."""
-        root_x = find(x)
-        root_y = find(y)
-        if root_x != root_y:
-            parent[root_y] = root_x
-    
-    # Union all pairs - this creates groups for all connected enantiomers
-    for key1, key2 in unique_enantiomer_pairs:
-        union(key1, key2)
-    
-    # Group all keys by their root
-    enantiomer_groups = defaultdict(set)
-    for key in parent.keys():
-        root = find(key)  # Ensure path compression is applied
-        enantiomer_groups[root].add(key)
-    
-    print(f"Number of enantiomer groups: {len(enantiomer_groups)}")
-    unique_enantiomer_structures = len({k for group in enantiomer_groups.values() for k in group})
-    print(f"Unique enantiomer structures: {unique_enantiomer_structures}")
-    return enantiomer_groups, enantiomer_entry_map
+            reps.append({"inchi": inchi, "keys": keys, "n_centers": n_centers})
+        if unparsed:
+            result["unparsed_groups"].append({"members": list(group)})
+            continue
 
+        compared += 1
+        if compared % 500 == 0:
+            print(f"Compared {compared} stereoisomer groups...")
 
-# ============================================================================
-# File Writing Functions
-# ============================================================================
+        linked_groups, leftovers, mirror_pairs = _classify_distinct_reps(reps)
+
+        for members, links in linked_groups:
+            n_centers = max(reps[i]["n_centers"] for i in members)
+            record = _member_record(reps, members, links)
+            if n_centers <= 1:
+                result["one_center_enantiomer_groups"].append(record)
+            else:
+                record["n_centers"] = n_centers
+                result["epimer_groups"].append(record)
+
+        if not leftovers:
+            continue
+
+        paired = set()
+        for a, b in sorted(mirror_pairs):
+            if a in leftovers and b in leftovers and a not in paired and b not in paired:
+                paired.update((a, b))
+                record = _member_record(reps, [a, b], [(a, b)])
+                result["multi_center_enantiomer_groups"].append(record)
+
+        remaining = [i for i in leftovers if i not in paired]
+        if remaining:
+            result["other_diastereomer_groups"].append(
+                _member_record(reps, remaining, [])
+            )
+
+    print(f"Identical entries: {len(result['identical'])}")
+    print(f"One-chiral-center enantiomer groups: {len(result['one_center_enantiomer_groups'])}")
+    print(f"Epimer groups: {len(result['epimer_groups'])}")
+    print(f"Multi-center enantiomer groups: {len(result['multi_center_enantiomer_groups'])}")
+    print(f"Other diastereomer groups: {len(result['other_diastereomer_groups'])}")
+    print(f"Non-absolute stereo groups: {len(result['non_absolute_groups'])}")
+    print(f"Groups with stereo layers that could not be compared: {len(result['unparsed_groups'])}")
+    return result
+
 
 def write_undefined_stereo(undefined_stereo_entries, output_dir):
-    """Write undefined stereo entries to file."""
     undefined_stereo_path = os.path.join(output_dir, 'undefined_stereo.txt')
     with open(undefined_stereo_path, 'w') as f:
         for key, inchi in undefined_stereo_entries:
             f.write(f"{key}\t{inchi}\n")
 
 
-def find_structure_matches_for_undefined(undefined_stereo_entries, inchi_dict):
-    # Build base-structure index over all entries
-    base_index = defaultdict(list)
-    for key, inchi in inchi_dict.items():
-        base = get_base_structure(inchi)
-        base_index[base].append((key, inchi))
+def _sorted_groups(groups):
+    def rep_key(group):
+        keys = [key for key, _ in group["members"]]
+        return sorted(keys)[0] if keys else ""
+    return sorted(groups, key=rep_key)
 
-    matches = []
+
+def expand_inchi_links(group):
+    """Expand each InChI link to every ligand key of those InChIs."""
+    keys_by_inchi = defaultdict(list)
+    for key, inchi in group["members"]:
+        keys_by_inchi[inchi].append(key)
+    pairs = []
     seen = set()
-    for key_u, inchi_u in undefined_stereo_entries:
-        base = get_base_structure(inchi_u)
-        for key_o, inchi_o in base_index.get(base, []):
-            if key_o == key_u:
+    for inchi_a, inchi_b in group["links"]:
+        if inchi_a > inchi_b:
+            inchi_a, inchi_b = inchi_b, inchi_a
+        for key_a in sorted(keys_by_inchi.get(inchi_a, [])):
+            for key_b in sorted(keys_by_inchi.get(inchi_b, [])):
+                pair_key = (key_a, key_b)
+                if pair_key in seen:
+                    continue
+                seen.add(pair_key)
+                pairs.append((key_a, inchi_a, key_b, inchi_b))
+    return pairs
+
+
+def write_pair_groups(groups, out_path, label):
+    """Two lines per ligand-key pair, with a blank line between pairs."""
+    written = 0
+    with open(out_path, 'w') as handle:
+        for group in _sorted_groups(groups):
+            for key_a, inchi_a, key_b, inchi_b in expand_inchi_links(group):
+                handle.write(f"{key_a}\t{inchi_a}\n")
+                handle.write(f"{key_b}\t{inchi_b}\n")
+                handle.write("\n")
+                written += 1
+    print(f"{label} pairs written: {written} -> {out_path}")
+
+
+def epimer_pair_labels(group):
+    """Each stereoisomer is En. Each pair adds Pn: E2P1, or E1P1;E1P2."""
+    inchis = sorted({inchi for _key, inchi in group["members"]})
+    structure_ids = {inchi: f"E{index}" for index, inchi in enumerate(inchis, start=1)}
+
+    ordered_pairs = []
+    seen = set()
+    for inchi_a, inchi_b in group["links"]:
+        pair = tuple(sorted((inchi_a, inchi_b)))
+        if pair in seen:
+            continue
+        seen.add(pair)
+        ordered_pairs.append(pair)
+    ordered_pairs.sort()
+
+    pieces = defaultdict(list)
+    for index, (inchi_a, inchi_b) in enumerate(ordered_pairs, start=1):
+        pair_tag = f"P{index}"
+        pieces[inchi_a].append(f"{structure_ids[inchi_a]}{pair_tag}")
+        pieces[inchi_b].append(f"{structure_ids[inchi_b]}{pair_tag}")
+
+    labels = {}
+    for inchi, structure_id in structure_ids.items():
+        if pieces[inchi]:
+            labels[inchi] = ";".join(pieces[inchi])
+        else:
+            labels[inchi] = structure_id
+    return labels
+
+
+def _m_tag(inchi):
+    m_layer = extract_m_layer(inchi)
+    if m_layer in ("0", "1"):
+        return f"m{m_layer}"
+    return ""
+
+
+def _entry_line(key, inchi, tag):
+    if tag:
+        return f"{key}\t{inchi}\t{tag}\n"
+    return f"{key}\t{inchi}\n"
+
+
+def write_stereo_groups(groups, out_path, label, with_center_count=False):
+    """Group header, then each ligand. Enantiomers are tagged m0/m1; epimers E1P1."""
+    ordered = _sorted_groups(groups)
+    with open(out_path, 'w') as handle:
+        for index, group in enumerate(ordered):
+            members = sorted(group["members"])
+            handle.write(f"Group representative: {members[0][0]}\n")
+            handle.write(f"Number of entries in group: {len(members)}\n")
+            labels = epimer_pair_labels(group) if with_center_count else None
+            if with_center_count:
+                handle.write(f"Number of chiral center: {group['n_centers']}\n")
+            for key, inchi in members:
+                if labels is None:
+                    tag = _m_tag(inchi)
+                else:
+                    tag = labels.get(inchi, "")
+                handle.write(_entry_line(key, inchi, tag))
+            if index != len(ordered) - 1:
+                handle.write("\n")
+    print(f"{label} groups written: {len(groups)} -> {out_path}")
+
+
+def write_member_groups(groups, out_path, label):
+    with open(out_path, 'w') as handle:
+        ordered = _sorted_groups(groups)
+        for index, group in enumerate(ordered):
+            for key, inchi in sorted(group["members"]):
+                handle.write(f"{key}\t{inchi}\n")
+            if index != len(ordered) - 1:
+                handle.write("\n")
+    print(f"{label} groups written: {len(groups)} -> {out_path}")
+
+
+def write_group_structures(groups, mol_lookup, out_path, label):
+    entries = []
+    seen = set()
+    for group in _sorted_groups(groups):
+        for key, inchi in sorted(group["members"]):
+            if key in seen:
                 continue
-            pair_key = tuple(sorted([key_u, key_o]))
-            if pair_key in seen:
-                continue
-            seen.add(pair_key)
-            matches.append((key_u, inchi_u, key_o, inchi_o))
-    return matches
+            seen.add(key)
+            entries.append((key, inchi))
+    return write_structures(entries, mol_lookup, out_path, label=label)
 
 
-def write_structure_matches(matches, output_dir, filename):
-    """Write stereo-agnostic structure matches to a text file."""
-    out_path = os.path.join(output_dir, filename)
-    with open(out_path, 'w') as f:
-        for key1, inchi1, key2, inchi2 in matches:
-            f.write(f"{key1}\t{inchi1}\n")
-            f.write(f"{key2}\t{inchi2}\n")
-            f.write("\n")
-    print(f"Undefined stereo structure matches (ignoring stereo) written: {len(matches)} -> {out_path}")
-    return out_path
-
-
-def write_enantiomer_pairs(enantiomer_pairs, output_dir):
-    """Write enantiomer pairs to file (deduplicated)."""
-    enantiomer_set = set()
-    enantiomers_path = os.path.join(output_dir, 'enantiomers.txt')
-    with open(enantiomers_path, 'w') as f:
-        for key1, inchi1, key2, inchi2 in enantiomer_pairs:
-            pair_key = tuple(sorted([key1, key2]))
-            if pair_key not in enantiomer_set:
-                enantiomer_set.add(pair_key)
-                f.write(f"{key1}\t{inchi1}\n")
-                f.write(f"{key2}\t{inchi2}\n")
-                f.write("\n")
-    print(f"Unique enantiomer pairs written: {len(enantiomer_set)}")
-    return enantiomer_set
-
-def write_enantiomer_representatives(enantiomer_groups, enantiomer_entry_map, 
-                                    remaining_entries, mol_lookup, output_dir, sdf_output_dir):
-    """Write enantiomer representatives to text and SDF (with group size)."""
-    enantiomer_rep_path = os.path.join(output_dir, 'enantiomer_representative.txt')
-    enantiomer_rep_sdf = os.path.join(sdf_output_dir, 'enantiomer_representative.sdf')
-    
+def write_representatives(groups, txt_path, sdf_path, mol_lookup, label):
+    """One structure per group: the lexicographically first ligand key."""
     rep_entries = []
     rep_props = {}
-    with open(enantiomer_rep_path, 'w') as f:
-        for group_id, group_keys in sorted(enantiomer_groups.items()):
-            rep_key = sorted(group_keys)[0]
-            rep_entry = enantiomer_entry_map.get(rep_key)
-            if rep_entry is None:
-                rep_inchi = remaining_entries.get(rep_key, "")
-            else:
-                _, rep_inchi = rep_entry
-            
-            group_size = len(group_keys)
-            f.write(f"Group representative: {rep_key}\n")
-            f.write(f"Number of entries in group: {group_size}\n")
-            f.write(f"InChI: {rep_inchi}\n")
-            f.write("\n")
-
+    with open(txt_path, 'w') as handle:
+        for group in _sorted_groups(groups):
+            members = dict(sorted(group["members"]))
+            if not members:
+                continue
+            rep_key = sorted(members)[0]
+            rep_inchi = members[rep_key]
+            group_size = len(members)
+            handle.write(f"Group representative: {rep_key}\n")
+            handle.write(f"Number of entries in group: {group_size}\n")
+            handle.write(f"InChI: {rep_inchi}\n")
+            handle.write("\n")
             rep_entries.append((rep_key, rep_inchi))
-            rep_props[rep_key] = {"group_size": group_size}
+            props = {"group_size": group_size}
+            if "n_centers" in group:
+                props["number of chiral center"] = group["n_centers"]
+            rep_props[rep_key] = props
+    write_structures(
+        rep_entries, mol_lookup, sdf_path, key_props=rep_props, label=label
+    )
 
-    write_structures(rep_entries, mol_lookup, enantiomer_rep_sdf, key_props=rep_props, label="Enantiomer representatives", total_count=len(remaining_entries))
-    return enantiomer_rep_path, enantiomer_rep_sdf
-
-def write_diastereomer_pairs(diastereomer_pairs, output_dir, filename='diastereomers.txt'):
-    diastereomer_set = set()
-    diastereomers_path = os.path.join(output_dir, filename)
-    
-    with open(diastereomers_path, 'w') as f:
-        for key1, inchi1, key2, inchi2 in diastereomer_pairs:
-            pair_key = tuple(sorted([key1, key2]))
-            if pair_key not in diastereomer_set:
-                diastereomer_set.add(pair_key)
-                f.write(f"{key1}\t{inchi1}\n")
-                f.write(f"{key2}\t{inchi2}\n")
-                f.write("\n")
-    
-    return diastereomer_set
 
 def write_identical_entries(identical_entries, output_dir):
     identical_path = os.path.join(output_dir, 'identical.txt')
-    with open(identical_path, 'w') as f:
+    with open(identical_path, 'w') as handle:
         for key, inchi in identical_entries:
-            f.write(f"{key}\t{inchi}\n")
-    
-def write_summary(inchi_dict, no_stereo_count, undefined_stereo_entries, 
-                remaining_entries, execution_time, output_dir):
-    """Write summary statistics to file and print to console."""
+            handle.write(f"{key}\t{inchi}\n")
+
+
+def _entry_count(groups):
+    return sum(len(group["members"]) for group in groups)
+
+
+def write_summary(inchi_dict, no_stereo_count, undefined_stereo_entries,
+                remaining_entries, classification, execution_time, output_dir):
     print("\n=== Summary ===")
-    
+
     readable_time = str(timedelta(seconds=int(execution_time)))
-    
+    total = len(inchi_dict)
+    one_center_entries = _entry_count(classification["one_center_enantiomer_groups"])
+    epimer_entries = _entry_count(classification["epimer_groups"])
+    multi_entries = _entry_count(classification["multi_center_enantiomer_groups"])
+    other_entries = _entry_count(classification["other_diastereomer_groups"])
+    non_absolute_entries = _entry_count(classification["non_absolute_groups"])
+    unparsed_entries = _entry_count(classification["unparsed_groups"])
+
+    def share(count):
+        if total == 0:
+            return "0.00%"
+        return f"{count / total * 100:.2f}%"
+
     summary_lines = [
         "=== Chiral Compound Classification Summary ===",
         "",
-        f"Total entries: {len(inchi_dict)}",
-        f"Entries without stereochemistry: {no_stereo_count}, {no_stereo_count / len(inchi_dict) * 100:.2f}%",
-        f"Entries with undefined stereo: {len(undefined_stereo_entries)}, {len(undefined_stereo_entries) / len(inchi_dict) * 100:.2f}%",
-        f"Entries processed for grouping: {len(remaining_entries)}, {len(remaining_entries) / len(inchi_dict) * 100:.2f}%",
+        f"Total entries: {total}",
+        f"Entries without stereochemistry: {no_stereo_count}, {share(no_stereo_count)}",
+        f"Entries with undefined stereo: {len(undefined_stereo_entries)}, {share(len(undefined_stereo_entries))}",
+        f"Entries processed for grouping: {len(remaining_entries)}, {share(len(remaining_entries))}",
+        "",
+        f"Identical entries: {len(classification['identical'])}",
+        f"One-chiral-center enantiomer groups: {len(classification['one_center_enantiomer_groups'])} ({one_center_entries} entries)",
+        f"Epimer groups: {len(classification['epimer_groups'])} ({epimer_entries} entries)",
+        f"Multi-center enantiomer groups: {len(classification['multi_center_enantiomer_groups'])} ({multi_entries} entries)",
+        f"Other diastereomer groups: {len(classification['other_diastereomer_groups'])} ({other_entries} entries)",
+        f"Non-absolute stereo groups: {len(classification['non_absolute_groups'])} ({non_absolute_entries} entries)",
+        f"Groups with stereo layers that could not be compared: {len(classification['unparsed_groups'])} ({unparsed_entries} entries)",
         "",
         f"Total script execution time: {readable_time}",
     ]
-    
+
     for line in summary_lines:
         print(line)
-    
-    # Write summary to file
+
     summary_path = os.path.join(output_dir, 'summary.txt')
-    with open(summary_path, 'w') as f:
-        f.write("\n".join(summary_lines))
-        f.write("\n")
-    
+    with open(summary_path, 'w') as handle:
+        handle.write("\n".join(summary_lines))
+        handle.write("\n")
+
     print(f"\nSummary written to: {summary_path}")
 
-
-# ============================================================================
-# Main Function
-# ============================================================================
 
 def main():
     start_time = time.time()
@@ -467,7 +534,8 @@ def main():
     print(f"Output directory: {output_dir}")
     print(f"SDF output directory: {sdf_output_dir}")
 
-    # Load SDF molecules for structure export
+    # SDF is used only to copy structures into the output files.
+    # Stereochemistry comes from the InChI dictionary written by step 1.1b.
     mol_lookup = load_mol_lookup(sdf_path)
     
     # Load the InChI dictionary
@@ -480,74 +548,102 @@ def main():
     # Step 1: Filter entries
     no_stereo_count, undefined_stereo_entries, remaining_entries = filter_entries(inchi_dict)
     
-    # Write undefined stereo entries
     write_undefined_stereo(undefined_stereo_entries, output_dir)
-    if undefined_stereo_entries:
-        write_structures(undefined_stereo_entries, mol_lookup, os.path.join(sdf_output_dir, "undefined_stereo_structure.sdf"), label="Undefined stereo structures")
-        # Find matches ignoring stereo for undefined entries
-        undefined_matches = find_structure_matches_for_undefined(undefined_stereo_entries, inchi_dict)
-        write_structure_matches(undefined_matches, output_dir, 'undefined_stereo_structure_matches.txt')
-        if undefined_matches:
-            undefined_match_entries = collect_entries_from_pairs(undefined_matches)
-            write_structures(
-                undefined_match_entries,
-                mol_lookup,
-                os.path.join(sdf_output_dir, "undefined_stereo_structure_matches.sdf"),
-                label="Undefined stereo matches (ignoring stereo)",
-                total_count=len(remaining_entries),
-            )
-    
+
     # Step 2: Group by structure
     structure_groups = group_by_structure(remaining_entries)
     
-    # Step 3: Classify within groups
-    enantiomer_pairs, diastereomer_pairs, identical_entries = \
-        classify_within_groups(structure_groups)
-    
+    # Step 3: Classify within groups by single-center links
+    classification = classify_structure_groups(structure_groups)
+
     # Step 4: Write results
     print("\n=== Step 4: Writing results ===")
-    
-    # Write identical entries
-    write_identical_entries(identical_entries, output_dir)
+
+    write_identical_entries(classification["identical"], output_dir)
     write_structures(
-        identical_entries,
+        classification["identical"],
         mol_lookup,
         os.path.join(sdf_output_dir, "identical_structure.sdf"),
         label="Identical structures",
-        total_count=len(remaining_entries),
     )
-    
-    # Write enantiomer pairs
-    enantiomer_set = write_enantiomer_pairs(enantiomer_pairs, output_dir)
-    
-    # Write enantiomer structures
-    enantiomer_entries = collect_entries_from_pairs(enantiomer_pairs)
-    write_structures(enantiomer_entries, mol_lookup, os.path.join(sdf_output_dir, "enantiomer_structure.sdf"), label="Enantiomer structures", total_count=len(remaining_entries))
-    
-    # Group enantiomers and write representatives
-    enantiomer_groups, enantiomer_entry_map = group_enantiomers(enantiomer_pairs, enantiomer_set)
 
-    write_enantiomer_representatives(
-        enantiomer_groups, enantiomer_entry_map, remaining_entries, mol_lookup, output_dir, sdf_output_dir
+    one_center_groups = classification["one_center_enantiomer_groups"]
+    write_stereo_groups(one_center_groups, paths.ENANTIOMERS_TXT, "One-chiral-center enantiomer")
+    write_group_structures(
+        one_center_groups,
+        mol_lookup,
+        paths.ENANTIOMER_STRUCTURE_SDF,
+        "One-chiral-center enantiomer structures",
     )
-    
-    # Write diastereomer pairs
-    write_diastereomer_pairs(diastereomer_pairs, output_dir)
-    diastereomer_entries = collect_entries_from_pairs(diastereomer_pairs)
-    write_structures(diastereomer_entries, mol_lookup, os.path.join(
-        sdf_output_dir, 
-        "diastereomer_structure.sdf"), 
-        label="Diastereomer structures", 
-        total_count=len(remaining_entries)
+    write_representatives(
+        one_center_groups,
+        os.path.join(output_dir, "one_chiral_center_enantiomer_representative.txt"),
+        paths.ENANTIOMER_REPRESENTATIVE_SDF,
+        mol_lookup,
+        "One-chiral-center enantiomer representatives",
     )
-    
-    # Calculate execution time
+
+    epimer_groups = classification["epimer_groups"]
+    write_stereo_groups(epimer_groups, os.path.join(output_dir, "epimers.txt"), "Epimer", with_center_count=True)
+    write_group_structures(
+        epimer_groups,
+        mol_lookup,
+        os.path.join(sdf_output_dir, "epimer_structure.sdf"),
+        "Epimer structures",
+    )
+    write_representatives(
+        epimer_groups,
+        os.path.join(output_dir, "epimer_representative.txt"),
+        os.path.join(sdf_output_dir, "epimer_representative.sdf"),
+        mol_lookup,
+        "Epimer representatives",
+    )
+
+    multi_groups = classification["multi_center_enantiomer_groups"]
+    write_pair_groups(
+        multi_groups,
+        os.path.join(output_dir, "multi_center_enantiomers.txt"),
+        "Multi-center enantiomer",
+    )
+    write_group_structures(
+        multi_groups,
+        mol_lookup,
+        os.path.join(sdf_output_dir, "multi_center_enantiomer_structure.sdf"),
+        "Multi-center enantiomer structures",
+    )
+
+    other_groups = classification["other_diastereomer_groups"]
+    write_member_groups(
+        other_groups,
+        os.path.join(output_dir, "other_diastereomers.txt"),
+        "Other diastereomer",
+    )
+    write_group_structures(
+        other_groups,
+        mol_lookup,
+        os.path.join(sdf_output_dir, "other_diastereomer_structure.sdf"),
+        "Other diastereomer structures",
+    )
+
+    if classification["non_absolute_groups"]:
+        write_member_groups(
+            classification["non_absolute_groups"],
+            os.path.join(output_dir, "non_absolute_stereo.txt"),
+            "Non-absolute stereo",
+        )
+    if classification["unparsed_groups"]:
+        write_member_groups(
+            classification["unparsed_groups"],
+            os.path.join(output_dir, "unparsed_stereo.txt"),
+            "Unparsed stereo",
+        )
+
     end_time = time.time()
     execution_time = end_time - start_time
-    
+
     write_summary(
         inchi_dict, no_stereo_count, undefined_stereo_entries, remaining_entries,
-        execution_time, output_dir
+        classification, execution_time, output_dir
     )
 
 

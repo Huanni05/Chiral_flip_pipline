@@ -1,8 +1,8 @@
 # 2. Alignment
 
-Group paired enantiomers on the same UniProt ID, align those chains, and extract ligands.
+Align enantiomer and epimer chains and extract their ligands.
 
-Only groups with both `m0` and `m1` are aligned. Single-enantiomer groups are listed but not processed further.
+Grouping is done in Data Preprocess (`group_one_chiral_flip.py`). Both pair types are written to `one_chiral_flip_groups/`. Structalign aligns every group in that folder.
 
 Scripts are in this folder. Outputs go under `../Data/Alignment/`. Paths: [`paths.py`](paths.py).
 
@@ -26,23 +26,32 @@ Needs BioPython, a licensed Schrödinger install (`structconvert`, `structalign`
 
 | Step | Script | Output |
 |------|--------|--------|
-| 2.1–2.2 | `group_and_parse_chains.py` | Group CSVs, MAE→PDB, chain PDBs |
+| 2.1–2.2 | `group_and_parse_chains.py` | MAE→PDB, chain PDBs for enantiomer and epimer groups |
 | 2.3 | `schrodinger.sh` | Aligned PDBs |
 | 2.4 | `ligand_extractor_prep.sh` | Ligand SDFs |
 
-Groups are `(UniProt, InChI-before-/m)` hashed to 10 hex chars, with a stable `group_id` (`g000001`, …). Filenames use `group_id`. Mapping: `group_manifest.tsv`.
+Group CSVs and `group_manifest.tsv` are written by Data Preprocess under `Data/chiral_classification_results/Uniprot_grouping/`. Filenames use `group_id`.
 
-Existing prep PDBs, parsed chains, and ligand SDFs are skipped. Delete `Data/Alignment/` for a full redo. Step 2.3 re-runs `structalign`.
+Existing prep PDBs, parsed chains, and ligand SDFs are skipped. Delete `Data/Alignment/` for a full redo of the alignment outputs. Step 2.3 re-runs `structalign`.
 
-## Outputs (`Data/Alignment/`)
+## Outputs
+
+Grouping, from Data Preprocess (`Data/chiral_classification_results/Uniprot_grouping/`):
 
 ```
-paired_enantiomers/                          # 2.1 CSVs
-single_enantiomers/                          # 2.1 audit only
+one_chiral_flip_groups/          # enantiomer and epimer pairs, pair_type column
+one_chiral_flip_unpaired/
+one_chiral_flip_pdb_ids.txt
 group_manifest.tsv
+grouping_summary.txt
+```
+
+Alignment (`Data/Alignment/`):
+
+```
 Enantiomer_prep_pdbformat/                   # 2.1
-paired_enantiomers_parsed_chain/             # 2.2
-paired_enantiomers_aligned_structures/       # 2.3
+one_chiral_flip_parsed_chain/               # 2.2 both pair types
+paired_enantiomers_aligned_structures/       # 2.3 both pair types
 Enantiomer_aligned_structure_ligandextract/  # 2.4
 ```
 

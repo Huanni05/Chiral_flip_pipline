@@ -13,7 +13,7 @@ WORK_DIR="${DATA_DIR}"
 ALIGNMENT_DIR="${WORK_DIR}/Alignment"
 ALIGNED_STRUCTURE_PDB_DIR="${ALIGNMENT_DIR}/paired_enantiomers_aligned_structures"
 LIGAND_OUT_BASE_DIR="${ALIGNMENT_DIR}/Enantiomer_aligned_structure_ligandextract"
-PAIRED_ENANTIOMERS_DIR="${ALIGNMENT_DIR}/paired_enantiomers"
+PAIRED_ENANTIOMERS_DIR="${WORK_DIR}/chiral_classification_results/Uniprot_grouping/one_chiral_flip_groups"
 LigandExtractor_newversion="${SCRIPT_DIR}/LigandExtractor_1.0.1/LigandExtractor"
 LOG_FILE="${ALIGNMENT_DIR}/ligand_extractor_prep_errors.log"
 
@@ -75,9 +75,13 @@ for path in sorted(glob.glob(os.path.join(paired_dir, "*.csv"))):
     with open(path, newline="") as f:
         for row in csv.DictReader(f):
             ident = (row.get("identifier") or "").strip()
-            m_layer = (row.get("m_layer") or "").strip()
-            if ident and m_layer:
-                ids.add(f"{ident}_{m_layer}")
+            pair_type = (row.get("pair_type") or "enantiomer").strip()
+            if pair_type == "epimer":
+                suffix = (row.get("epimer_tag") or "").strip()
+            else:
+                suffix = (row.get("m_layer") or "").strip()
+            if ident and suffix:
+                ids.add(f"{ident}_{suffix}")
 for item in sorted(ids):
     print(item)
 PY

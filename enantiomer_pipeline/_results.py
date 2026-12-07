@@ -40,11 +40,15 @@ def _parse_key_value_lines(text: str) -> dict[str, str]:
 def _parse_grouping_summary(text: str) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for line in text.splitlines():
-        m = re.match(r"Paired groups:\s*(\d+)\s*\((\d+) entries\)", line)
+        m = re.match(r"(?:Paired|M-pair) groups:\s*(\d+)\s*\((\d+) entries\)", line)
         if m:
             out["paired_groups"] = int(m.group(1))
             out["paired_entries"] = int(m.group(2))
-        m = re.match(r"Single groups:\s*(\d+)\s*\((\d+) entries\)", line)
+        m = re.match(r"Epimer groups:\s*(\d+)\s*\((\d+) entries\)", line)
+        if m:
+            out["epimer_groups"] = int(m.group(1))
+            out["epimer_entries"] = int(m.group(2))
+        m = re.match(r"(?:Single|Unpaired) groups:\s*(\d+)\s*\((\d+) entries\)", line)
         if m:
             out["single_groups"] = int(m.group(1))
             out["single_entries"] = int(m.group(2))
@@ -113,7 +117,7 @@ def _preprocess_result(config: PipelineConfig) -> dict[str, Any]:
         f"Ligand SDF files: {metrics['ligand_sdf_files']}",
         f"Separated SDF files: {metrics['separated_sdf_files']}",
         f"InChI entries: {metrics['inchis_converted']}",
-        f"db_ids_with_m_layer lines: {metrics['db_ids_with_m_layer']}",
+        f"one_chiral_flip_ids lines: {metrics['db_ids_with_m_layer']}",
         f"PrepWizard MAE files: {metrics['prepwizard_mae_files']}",
     ]
     if chiral_summary:
@@ -138,12 +142,13 @@ def _preprocess_result(config: PipelineConfig) -> dict[str, Any]:
 
 def _alignment_result(config: PipelineConfig) -> dict[str, Any]:
     align = config.stage_dir("Alignment")
-    paired = align / "paired_enantiomers"
-    single = align / "single_enantiomers"
-    parsed = align / "paired_enantiomers_parsed_chain"
+    grouping = align.parent / "chiral_classification_results" / "Uniprot_grouping"
+    paired = grouping / "one_chiral_flip_groups"
+    single = grouping / "one_chiral_flip_unpaired"
+    parsed = align / "one_chiral_flip_parsed_chain"
     aligned = align / "paired_enantiomers_aligned_structures"
     ligand_extract = align / "Enantiomer_aligned_structure_ligandextract"
-    grouping_summary_path = align / "grouping_summary.txt"
+    grouping_summary_path = grouping / "grouping_summary.txt"
 
     grouping_text = _read_text(grouping_summary_path)
     grouping = _parse_grouping_summary(grouping_text) if grouping_text else {}

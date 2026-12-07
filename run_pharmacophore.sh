@@ -43,10 +43,10 @@ Usage: $(basename "$0") [OPTIONS]
 Run pharmacophore generation for paired enantiomers (steps 3.1-3.2).
 
 Prerequisite: complete Alignment (steps 2.1-2.4), especially:
-  Data/Alignment/paired_enantiomers/
+  Data/chiral_classification_results/Uniprot_grouping/one_chiral_flip_groups/
   Data/Alignment/paired_enantiomers_aligned_structures/
   Data/Alignment/Enantiomer_aligned_structure_ligandextract/
-  Data/db_ids_with_m_layer.txt
+  Data/one_chiral_flip_ids.txt
 
 Existing canonical SDFs, PML files, and interaction TSVs are skipped.
 Delete Data/Pharmacophore/ yourself if you need a full redo.
@@ -92,8 +92,8 @@ step() {
 
 require_alignment_inputs() {
     local missing=0
-    if [[ ! -d "${ALIGNMENT_DIR}/paired_enantiomers" ]]; then
-        echo "Missing: ${DATA_DIR}/Alignment/paired_enantiomers/"
+    if [[ ! -d "${DATA_DIR}/chiral_classification_results/Uniprot_grouping/one_chiral_flip_groups" ]]; then
+        echo "Missing: ${DATA_DIR}/chiral_classification_results/Uniprot_grouping/one_chiral_flip_groups/"
         missing=1
     fi
     if [[ ! -d "${ALIGNMENT_DIR}/paired_enantiomers_aligned_structures" ]]; then
@@ -104,8 +104,8 @@ require_alignment_inputs() {
         echo "Missing: ${DATA_DIR}/Alignment/Enantiomer_aligned_structure_ligandextract/"
         missing=1
     fi
-    if [[ ! -f "${DATA_DIR}/db_ids_with_m_layer.txt" ]]; then
-        echo "Missing: ${DATA_DIR}/db_ids_with_m_layer.txt"
+    if [[ ! -f "${DATA_DIR}/one_chiral_flip_ids.txt" ]]; then
+        echo "Missing: ${DATA_DIR}/one_chiral_flip_ids.txt"
         missing=1
     fi
     if [[ "$missing" -eq 1 ]]; then

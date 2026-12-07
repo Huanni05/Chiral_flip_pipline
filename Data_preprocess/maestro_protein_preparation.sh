@@ -12,7 +12,7 @@ if [[ "${PIPELINE_TEST:-}" == "1" ]]; then
 else
     CIF_DIR="${MMCIF_RENAME:-${DATA_DIR}/mmCIF_rename}"
 fi
-Enantiomer_list_identifier="${WORK_DIR}/db_ids_with_m_layer.txt"
+PDB_ID_LIST="${WORK_DIR}/chiral_classification_results/Uniprot_grouping/one_chiral_flip_pdb_ids.txt"
 PREPWIZARD_TIMEOUT_LOG="${WORK_DIR}/prepwizard_timeout_pdbids.txt"
 PREPWIZARD_FAILED_LOG="${WORK_DIR}/prepwizard_failed_pdbids.txt"
 
@@ -25,13 +25,48 @@ cd "$WORK_DIR"
 echo "Schrödinger launch directory: $(pwd)"
 echo "CIF directory: $CIF_DIR"
 
-# Get a sorted, unique list of PDB IDs from the identifier file
-mapfile -t unique_pdb_id_list < <(awk -F_ '{print $1}' "$Enantiomer_list_identifier" | sort -u)
+if [[ ! -f "$PDB_ID_LIST" ]]; then
+    echo "Error: PDB id list not found: $PDB_ID_LIST" >&2
+    echo "Run Data_preprocess/group_one_chiral_flip.py first." >&2
+    exit 1
+fi
+
+find_cif() {
+    local pdb_id="$1"
+    local candidate base
+    if [[ -f "${CIF_DIR}/${pdb_id}.cif" ]]; then
+        printf '%s\n' "${CIF_DIR}/${pdb_id}.cif"
+        return 0
+    fi
+    local nullglob_was=0
+    if shopt -q nullglob; then
+        nullglob_was=1
+    fi
+    shopt -s nullglob
+    for candidate in "${CIF_DIR}"/*.cif "${CIF_DIR}"/*.CIF; do
+        base="$(basename "$candidate")"
+        base="${base%.*}"
+        if [[ "${base,,}" == "$pdb_id" ]]; then
+            if [[ "$nullglob_was" -eq 0 ]]; then
+                shopt -u nullglob
+            fi
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    done
+    if [[ "$nullglob_was" -eq 0 ]]; then
+        shopt -u nullglob
+    fi
+    return 1
+}
+
+# PDB ids already grouped by group_one_chiral_flip.py. Names are lowercase.
+mapfile -t unique_pdb_id_list < <(awk 'NF {print tolower($1)}' "$PDB_ID_LIST" | sort -u)
 echo "The number of unique PDB IDs is: ${#unique_pdb_id_list[@]}"
 
 # Only convert .cif to .mae if .mae doesn't already exist, for each PDB ID
 for pdb_id in "${unique_pdb_id_list[@]}"; do
-    cif_file="${CIF_DIR}/${pdb_id}.cif"
+    cif_file="$(find_cif "$pdb_id" || true)"
     mae_file="${MAE_OUTPUT_DIR}/${pdb_id}.mae"
     if [[ ! -f "$mae_file" ]]; then
         if [[ -f "$cif_file" ]]; then

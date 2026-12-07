@@ -183,7 +183,7 @@ def load_user_ids_by_group(paired_dir: Path) -> dict[GroupStructureKey, list[str
     """
     Index ``{uniprot_id}_{identifier}_{m_layer}`` by group, InChI hash, PDB, and chain.
 
-    Only ligands listed in ``paired_enantiomers/*.csv`` are included. PDB ids are
+    Only enantiomer rows in ``one_chiral_flip_groups/*.csv`` are included. PDB ids are
     matched case-insensitively. Row order is kept and duplicate ids are dropped.
     """
     if not paired_dir.is_dir():
@@ -206,6 +206,8 @@ def load_user_ids_by_group(paired_dir: Path) -> dict[GroupStructureKey, list[str
                 )
                 continue
             for row in reader:
+                if (row.get("pair_type") or "enantiomer").strip() == "epimer":
+                    continue
                 group_id = (row.get("group_id") or "").strip()
                 inchi_hash = (row.get("inchi_hash") or "").strip()
                 pdb_id = (row.get("pdb_id") or "").strip().lower()
@@ -920,7 +922,7 @@ def main() -> None:
         default=Path(paths.PAIRED_ENANTIOMERS_DIR),
         help=(
             "Directory of paired-enantiomer group CSVs "
-            "(default: Data/Alignment/paired_enantiomers)."
+            "(default: Data/chiral_classification_results/Uniprot_grouping/one_chiral_flip_groups)."
         ),
     )
     parser.add_argument(

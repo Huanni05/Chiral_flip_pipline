@@ -12,13 +12,13 @@ WORK_DIR="${DATA_DIR}"
 
 ALIGNMENT_DIR="${WORK_DIR}/Alignment"
 PHARMACOPHORE_DIR="${WORK_DIR}/Pharmacophore"
-PAIRED_ENANTIOMERS_DIR="${ALIGNMENT_DIR}/paired_enantiomers"
+PAIRED_ENANTIOMERS_DIR="${WORK_DIR}/chiral_classification_results/Uniprot_grouping/one_chiral_flip_groups"
 ALIGNED_STRUCTURE_DIR="${ALIGNMENT_DIR}/paired_enantiomers_aligned_structures"
 LIGAND_SDF_DIR="${ALIGNMENT_DIR}/Enantiomer_aligned_structure_ligandextract"
 CANONICAL_SDF_DIR="${PHARMACOPHORE_DIR}/Enantiomer_aligned_structure_ligandextract_canonical"
 OUTPUT_DIR="${PHARMACOPHORE_DIR}/Pharmacophore_generation_results"
 INTERACTION_DATA_DIR="${PHARMACOPHORE_DIR}/Interaction_data"
-LIGAND_LIST="${WORK_DIR}/db_ids_with_m_layer.txt"
+LIGAND_LIST="${WORK_DIR}/one_chiral_flip_ids.txt"
 PAIRED_LIGAND_IDS="${PHARMACOPHORE_DIR}/paired_ligand_ids.txt"
 
 FAILED_JOBS_FILE="${PHARMACOPHORE_DIR}/generation_failed_jobs.txt"
@@ -79,6 +79,8 @@ ids = set()
 for path in sorted(glob.glob(os.path.join(paired_dir, "*.csv"))):
     with open(path, newline="") as f:
         for row in csv.DictReader(f):
+            if (row.get("pair_type") or "enantiomer").strip() == "epimer":
+                continue
             ident = row["identifier"].strip()
             m_layer = row.get("m_layer", "").strip()
             ids.add(ident)

@@ -46,8 +46,8 @@ before running (see Data_preprocess/README.md). Defaults:
 If MMCIF_SOURCE is Data/test/mmCIF, all outputs go under Data/test/.
 
 Options:
-  --skip-uniprot      Skip RCSB UniProt API queries in step 1.3
-  --skip-prepwizard   Skip Schrödinger PrepWizard (step 1.4)
+  --skip-uniprot      Skip RCSB UniProt API queries in step 1.3 (also skips grouping)
+  --skip-prepwizard   Skip Schrödinger PrepWizard (step 1.4). Grouping still runs.
   -h, --help          Show this help message
 
 Environment:
@@ -130,28 +130,43 @@ echo "mmCIF source:    ${MMCIF_SOURCE}"
 echo "mmCIF rename:    ${MMCIF_RENAME}"
 echo "SCHRODINGER:     ${SCHRODINGER:-<not set>}"
 
-require_mmcif_source
-
 cd "$PREPROCESS_DIR"
 
-step "Step 1.1a: Extract and split ligands"
-bash extract_split_ligands.sh
+INCHI_DIR="${DATA_DIR}/ligand_sdf_structure_from_mmCIF_separated_InChI"
+if [[ -d "$INCHI_DIR" ]]; then
+    step "Steps 1.1a-1.1b: Skipped - ligand_sdf_structure_from_mmCIF_separated_InChI already exists"
+else
+    require_mmcif_source
+    step "Step 1.1a: Extract and split ligands"
+    bash extract_split_ligands.sh
 
-step "Step 1.1b: Convert SDF to InChI"
-"$PYTHON" convert_sdf_to_inchi.py
+    step "Step 1.1b: Convert SDF to InChI"
+    "$PYTHON" convert_sdf_to_inchi.py
+fi
 
 step "Step 1.1c: Classify chiral compounds"
 "$PYTHON" classify_chiral_compounds.py
 
-step "Step 1.2-1.3b: Filter drug-like enantiomers and annotate"
+step "Step 1.2-1.3b: Filter drug-like one-chiral-flip groups and annotate"
 if [[ "$SKIP_UNIPROT" -eq 1 ]]; then
     "$PYTHON" filter_and_annotate_enantiomers.py --skip-uniprot
 else
     "$PYTHON" filter_and_annotate_enantiomers.py
 fi
 
+if [[ "$SKIP_UNIPROT" -eq 1 ]]; then
+    step "Step 1.3c: Skipped - grouping needs the UniProt file"
+else
+    step "Step 1.3c: Group one-chiral-flip m-pairs and epimers"
+    "$PYTHON" group_one_chiral_flip.py
+fi
+
 if [[ "$SKIP_PREPWIZARD" -eq 1 ]]; then
     step "Step 1.4: Skipped - prepwizard disabled"
+elif [[ "$SKIP_UNIPROT" -eq 1 ]]; then
+    echo "Error: protein preparation needs the grouped PDB list from step 1.3c." >&2
+    echo "Re-run without --skip-uniprot, or pass --skip-prepwizard." >&2
+    exit 1
 elif [[ -z "${SCHRODINGER:-}" ]]; then
     echo "Error: SCHRODINGER is not set (required for step 1.4)." >&2
     echo "Set SCHRODINGER or use --skip-prepwizard." >&2
@@ -167,7 +182,10 @@ echo "  ligand_sdf_structure_from_mmCIF/          step 1.1a"
 echo "  ligand_sdf_structure_from_mmCIF_separated/ step 1.1a"
 echo "  ligand_sdf_structure_from_mmCIF_separated_InChI/ step 1.1b"
 echo "  chiral_classification_results/            steps 1.1c-1.3"
-echo "  db_ids_with_m_layer.txt                   step 1.3b"
+echo "  one_chiral_flip_ids.txt                   step 1.3b"
+if [[ "$SKIP_UNIPROT" -eq 0 ]]; then
+    echo "  chiral_classification_results/Uniprot_grouping/  step 1.3c"
+fi
 if [[ "$SKIP_PREPWIZARD" -eq 0 && -n "${SCHRODINGER:-}" ]]; then
     echo "  Enantiomer_pdbstructure_maeformat/        step 1.4"
     echo "  Enantiomer_protein_preperation/           step 1.4"

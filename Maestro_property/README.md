@@ -49,7 +49,7 @@ For structures like `rot-1ks7_prepped.pdb` or `9fa6_prepped_copied.pdb`:
 | Path | Source |
 |------|--------|
 | `Data/Alignment/paired_enantiomers_aligned_structures/` | Alignment step 2.3 |
-| `Data/Alignment/paired_enantiomers/` | One CSV per group, e.g. `g000537_inchi_4931b3e06d.csv`. Rows supply `s_user_ID`. |
+| `Data/chiral_classification_results/Uniprot_grouping/one_chiral_flip_groups/` | One CSV per group. Enantiomer rows supply `s_user_ID`. |
 | `Data_ready_to_zip/Data_set/Manual_curation_categories_include_invalid_groups.csv` | Tab-separated curation table. `ID` is a list of instance ids; `category_manual_check` is the previous category |
 | `Data/EDIA_analysis/user_id_ediam.csv` | Lookup table from `EDIA_analysis/lookup_edia_scores.py`. Rows supply `s_user_EDIAm`. |
 

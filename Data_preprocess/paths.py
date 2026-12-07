@@ -54,29 +54,52 @@ CHIRAL_RESULTS_DIR = os.path.join(BASE_DIR, "chiral_classification_results")
 CHIRAL_SDF_DIR = os.path.join(CHIRAL_RESULTS_DIR, "sdf")
 DRUG_LIKENESS_DIR = os.path.join(CHIRAL_RESULTS_DIR, "Drug_likeness_evaluation")
 
-# Step 1.2–1.3 — filtering and annotation
-ENANTIOMER_STRUCTURE_SDF = os.path.join(CHIRAL_SDF_DIR, "enantiomer_structure.sdf")
-ENANTIOMER_REPRESENTATIVE_SDF = os.path.join(CHIRAL_SDF_DIR, "enantiomer_representative.sdf")
-ENANTIOMERS_TXT = os.path.join(CHIRAL_RESULTS_DIR, "enantiomers.txt")
+# Step 1.1c inputs used by the drug-likeness filter.
+ENANTIOMER_STRUCTURE_SDF = os.path.join(CHIRAL_SDF_DIR, "one_chiral_center_enantiomer_structure.sdf")
+ENANTIOMER_REPRESENTATIVE_SDF = os.path.join(
+    CHIRAL_SDF_DIR, "one_chiral_center_enantiomer_representative.sdf"
+)
+ENANTIOMERS_TXT = os.path.join(CHIRAL_RESULTS_DIR, "one_chiral_center_enantiomers.txt")
+EPIMER_STRUCTURE_SDF = os.path.join(CHIRAL_SDF_DIR, "epimer_structure.sdf")
+EPIMER_REPRESENTATIVE_SDF = os.path.join(CHIRAL_SDF_DIR, "epimer_representative.sdf")
+EPIMERS_TXT = os.path.join(CHIRAL_RESULTS_DIR, "epimers.txt")
+
+# Step 1.2–1.3 — one combined one_chiral_flip set (enantiomer groups, then epimer groups).
+# These constants keep their names so Alignment still imports them.
 FILTERED_ENANTIOMER_STRUCTURE_SDF = os.path.join(
-    DRUG_LIKENESS_DIR, "filtered_enantiomer_structure.sdf"
+    DRUG_LIKENESS_DIR, "one_chiral_flip_structure.sdf"
 )
 FILTERED_OUT_ENANTIOMER_STRUCTURE_SDF = os.path.join(
-    DRUG_LIKENESS_DIR, "filtered_out_enantiomer_structure.sdf"
+    DRUG_LIKENESS_DIR, "filtered_out_one_chiral_flip_structure.sdf"
 )
 FILTERED_ENANTIOMER_REPRESENTATIVE_SDF = os.path.join(
-    DRUG_LIKENESS_DIR, "filtered_enantiomer_representative.sdf"
+    DRUG_LIKENESS_DIR, "one_chiral_flip_representative.sdf"
 )
 FILTERED_OUT_ENANTIOMER_REPRESENTATIVE_SDF = os.path.join(
-    DRUG_LIKENESS_DIR, "filtered_out_enantiomer_representative.sdf"
+    DRUG_LIKENESS_DIR, "filtered_out_one_chiral_flip_representative.sdf"
 )
-FILTERED_ENANTIOMERS_TXT = os.path.join(CHIRAL_RESULTS_DIR, "filtered_enantiomers.txt")
+FILTERED_ENANTIOMERS_TXT = os.path.join(CHIRAL_RESULTS_DIR, "one_chiral_flip.txt")
 FILTERED_ENANTIOMER_WITH_UNIPROT_TXT = os.path.join(
-    CHIRAL_RESULTS_DIR, "filtered_enantiomer_with_uniprot_new.txt"
+    CHIRAL_RESULTS_DIR, "one_chiral_flip_with_uniprot.txt"
 )
 
 # Step 1.3b — structure identifiers
-DB_IDS_WITH_M_LAYER = os.path.join(BASE_DIR, "db_ids_with_m_layer.txt")
+DB_IDS_WITH_M_LAYER = os.path.join(BASE_DIR, "one_chiral_flip_ids.txt")
+
+# Step 1.3c — group m-pairs and epimer groups before protein preparation.
+ALIGNMENT_DIR_DATA = os.path.join(BASE_DIR, "Alignment")
+UNIPROT_GROUPING_DIR = os.path.join(CHIRAL_RESULTS_DIR, "Uniprot_grouping")
+# Enantiomer pairs and epimer groups are written together. pair_type tells them apart.
+ONE_CHIRAL_FLIP_GROUPS_DIR = os.path.join(UNIPROT_GROUPING_DIR, "one_chiral_flip_groups")
+ONE_CHIRAL_FLIP_M_PAIRS_DIR = ONE_CHIRAL_FLIP_GROUPS_DIR
+ONE_CHIRAL_FLIP_UNPAIRED_DIR = os.path.join(UNIPROT_GROUPING_DIR, "one_chiral_flip_unpaired")
+ONE_CHIRAL_FLIP_GROUP_MANIFEST = os.path.join(UNIPROT_GROUPING_DIR, "group_manifest.tsv")
+ONE_CHIRAL_FLIP_GROUPING_SUMMARY = os.path.join(UNIPROT_GROUPING_DIR, "grouping_summary.txt")
+ONE_CHIRAL_FLIP_PDB_IDS = os.path.join(UNIPROT_GROUPING_DIR, "one_chiral_flip_pdb_ids.txt")
+ONE_CHIRAL_FLIP_PARSED_CHAIN_DIR = os.path.join(
+    ALIGNMENT_DIR_DATA, "one_chiral_flip_parsed_chain"
+)
+ONE_CHIRAL_FLIP_M_PARSED_CHAIN_DIR = ONE_CHIRAL_FLIP_PARSED_CHAIN_DIR
 
 # Step 1.4 — protein preparation
 MAE_OUTPUT_DIR = os.path.join(BASE_DIR, "Enantiomer_pdbstructure_maeformat")

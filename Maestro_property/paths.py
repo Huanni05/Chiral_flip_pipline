@@ -18,17 +18,17 @@ MAESTRO_PROPERTY_DATA_DIR = os.path.join(BASE_DIR, "Maestro_property")
 
 # Alignment outputs
 ALIGNMENT_DATA_DIR = os.path.join(BASE_DIR, "Alignment")
-GROUP_MANIFEST = os.path.join(ALIGNMENT_DATA_DIR, "group_manifest.tsv")
+GROUP_MANIFEST = preprocess_paths.ONE_CHIRAL_FLIP_GROUP_MANIFEST
 
 # Aligned structures from the Alignment stage
 ALIGNED_STRUCTURES_DIR = os.path.join(BASE_DIR, "Alignment", "paired_enantiomers_aligned_structures")
-PAIRED_ENANTIOMERS_DIR = os.path.join(BASE_DIR, "Alignment", "paired_enantiomers")
+PAIRED_ENANTIOMERS_DIR = preprocess_paths.ONE_CHIRAL_FLIP_M_PAIRS_DIR
 
 # Inputs from Data/
 DATA_DIR = os.path.join(PROJECT_ROOT, "Data")
-DB_IDS_WITH_M_LAYER = os.path.join(DATA_DIR, "db_ids_with_m_layer.txt")
+DB_IDS_WITH_M_LAYER = os.path.join(DATA_DIR, "one_chiral_flip_ids.txt")
 FILTERED_ENANTIOMER_WITH_UNIPROT_TXT = os.path.join(
-    DATA_DIR, "chiral_classification_results", "filtered_enantiomer_with_uniprot_new.txt"
+    DATA_DIR, "chiral_classification_results", "one_chiral_flip_with_uniprot.txt"
 )
 EDIA_STRUCTURE_SCORES_DIR = os.path.join(
     BASE_DIR, "EDIA_analysis", "edia_outputs", "structure_scores"

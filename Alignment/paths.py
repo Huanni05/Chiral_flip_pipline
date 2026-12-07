@@ -14,17 +14,19 @@ _spec.loader.exec_module(preprocess_paths)
 BASE_DIR = preprocess_paths.BASE_DIR
 IS_TEST = preprocess_paths.IS_TEST
 
-ALIGNMENT_DIR_DATA = os.path.join(BASE_DIR, "Alignment")
+ALIGNMENT_DIR_DATA = preprocess_paths.ALIGNMENT_DIR_DATA
 
 FILTERED_ENANTIOMER_WITH_UNIPROT_TXT = preprocess_paths.FILTERED_ENANTIOMER_WITH_UNIPROT_TXT
 PREPWIZARD_OUTPUT_DIR = preprocess_paths.PREPWIZARD_OUTPUT_DIR
+ONE_CHIRAL_FLIP_PDB_IDS = preprocess_paths.ONE_CHIRAL_FLIP_PDB_IDS
 
-PAIRED_ENANTIOMERS_DIR = os.path.join(ALIGNMENT_DIR_DATA, "paired_enantiomers")
-SINGLE_ENANTIOMERS_DIR = os.path.join(ALIGNMENT_DIR_DATA, "single_enantiomers")
-GROUPING_SUMMARY = os.path.join(ALIGNMENT_DIR_DATA, "grouping_summary.txt")
-GROUP_MANIFEST = os.path.join(ALIGNMENT_DIR_DATA, "group_manifest.tsv")
+# These names stay so existing readers follow the m-pair folders.
+PAIRED_ENANTIOMERS_DIR = preprocess_paths.ONE_CHIRAL_FLIP_GROUPS_DIR
+SINGLE_ENANTIOMERS_DIR = preprocess_paths.ONE_CHIRAL_FLIP_UNPAIRED_DIR
+GROUPING_SUMMARY = preprocess_paths.ONE_CHIRAL_FLIP_GROUPING_SUMMARY
+GROUP_MANIFEST = preprocess_paths.ONE_CHIRAL_FLIP_GROUP_MANIFEST
 PREP_PDB_DIR = os.path.join(ALIGNMENT_DIR_DATA, "Enantiomer_prep_pdbformat")
-PARSED_CHAIN_DIR = os.path.join(ALIGNMENT_DIR_DATA, "paired_enantiomers_parsed_chain")
+PARSED_CHAIN_DIR = preprocess_paths.ONE_CHIRAL_FLIP_PARSED_CHAIN_DIR
 LIST_WITH_UNIPROT_ID = os.path.join(PARSED_CHAIN_DIR, "list_with_uniprot_id.txt")
 
 ALIGNED_STRUCTURES_DIR = os.path.join(ALIGNMENT_DIR_DATA, "paired_enantiomers_aligned_structures")

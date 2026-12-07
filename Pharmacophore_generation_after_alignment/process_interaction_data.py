@@ -120,6 +120,8 @@ def load_paired_groups(paired_dir: str) -> List[PairedGroup]:
         df = pd.read_csv(csv_path)
         if df.empty:
             continue
+        if "pair_type" in df.columns and str(df["pair_type"].iloc[0]).strip() == "epimer":
+            continue
         uniprot_id = str(df["uniprot_id"].iloc[0])
         inchi_hash = str(df["inchi_hash"].iloc[0])
         group_id = ""

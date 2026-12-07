@@ -42,8 +42,8 @@ Usage: $(basename "$0") [OPTIONS]
 Run Alignment steps 2.1-2.4.
 
 Prerequisite: complete Data_preprocess (steps 1.1-1.4), especially:
-  Data/chiral_classification_results/filtered_enantiomer_with_uniprot_new.txt
-  Data/db_ids_with_m_layer.txt
+  Data/chiral_classification_results/Uniprot_grouping/one_chiral_flip_groups/
+  Data/chiral_classification_results/Uniprot_grouping/one_chiral_flip_pdb_ids.txt
   Data/Enantiomer_protein_preperation/Enantiomer_prepwizard_results/*_prepped.mae
 
 Existing prep PDBs, parsed chains, and ligand SDFs are skipped. Delete
@@ -101,12 +101,13 @@ step() {
 
 require_preprocess_inputs() {
     local missing=0
-    if [[ ! -f "${DATA_DIR}/chiral_classification_results/filtered_enantiomer_with_uniprot_new.txt" ]]; then
-        echo "Missing: ${DATA_DIR}/chiral_classification_results/filtered_enantiomer_with_uniprot_new.txt"
+    local grouping_dir="${DATA_DIR}/chiral_classification_results/Uniprot_grouping"
+    if [[ ! -f "${grouping_dir}/one_chiral_flip_pdb_ids.txt" ]]; then
+        echo "Missing: ${grouping_dir}/one_chiral_flip_pdb_ids.txt"
         missing=1
     fi
-    if [[ ! -f "${DATA_DIR}/db_ids_with_m_layer.txt" ]]; then
-        echo "Missing: ${DATA_DIR}/db_ids_with_m_layer.txt"
+    if [[ ! -d "${grouping_dir}/one_chiral_flip_groups" ]]; then
+        echo "Missing grouped CSVs under ${grouping_dir}/one_chiral_flip_groups/"
         missing=1
     fi
     local prep_mae_dir="${DATA_DIR}/Enantiomer_protein_preperation/Enantiomer_prepwizard_results"
@@ -129,7 +130,7 @@ echo "SCHRODINGER:    ${SCHRODINGER:-<not set>}"
 
 require_preprocess_inputs
 
-step "Steps 2.1-2.2: Group enantiomers, MAE->PDB, parse chains"
+step "Steps 2.1-2.2: Convert prepped MAE to PDB and parse chains"
 GROUP_ARGS=()
 if [[ "$SKIP_MAE_CONVERT" -eq 1 ]]; then
     GROUP_ARGS+=(--skip-mae-convert)
@@ -159,10 +160,8 @@ fi
 
 step "Alignment pipeline finished"
 echo "Outputs are under: ${DATA_DIR}/Alignment/"
-echo "  paired_enantiomers/                       step 2.1"
-echo "  single_enantiomers/                       step 2.1"
-echo "  group_manifest.tsv                        step 2.1"
-echo "  paired_enantiomers_parsed_chain/          step 2.2"
+echo "  chiral_classification_results/Uniprot_grouping/   grouped in preprocess"
+echo "  one_chiral_flip_parsed_chain/             step 2.2"
 echo "  paired_enantiomers_aligned_structures/    step 2.3"
 echo "  Enantiomer_aligned_structure_ligandextract/ step 2.4"
 echo "Prep PDB (MAE conversion): ${DATA_DIR}/Alignment/Enantiomer_prep_pdbformat/"

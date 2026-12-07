@@ -17,7 +17,7 @@ IS_TEST = preprocess_paths.IS_TEST
 ALIGNMENT_DIR = os.path.join(BASE_DIR, "Alignment")
 PHARMACOPHORE_DATA_DIR = os.path.join(BASE_DIR, "Pharmacophore")
 
-PAIRED_ENANTIOMERS_DIR = os.path.join(ALIGNMENT_DIR, "paired_enantiomers")
+PAIRED_ENANTIOMERS_DIR = preprocess_paths.ONE_CHIRAL_FLIP_M_PAIRS_DIR
 ALIGNED_STRUCTURES_DIR = os.path.join(ALIGNMENT_DIR, "paired_enantiomers_aligned_structures")
 LIGAND_EXTRACT_DIR = os.path.join(ALIGNMENT_DIR, "Enantiomer_aligned_structure_ligandextract")
 DB_IDS_WITH_M_LAYER = preprocess_paths.DB_IDS_WITH_M_LAYER

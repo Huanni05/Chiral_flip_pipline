@@ -12,7 +12,7 @@ WORK_DIR="${DATA_DIR}"
 
 ALIGNMENT_DIR="${WORK_DIR}/Alignment"
 PREP_PDB_DIR="${ALIGNMENT_DIR}/Enantiomer_prep_pdbformat"
-PARSED_CHAIN_DIR="${ALIGNMENT_DIR}/paired_enantiomers_parsed_chain"
+PARSED_CHAIN_DIR="${ALIGNMENT_DIR}/one_chiral_flip_parsed_chain"
 ALIGNED_DIR="${ALIGNMENT_DIR}/paired_enantiomers_aligned_structures"
 LIST_WITH_UNIPROT_ID="${PARSED_CHAIN_DIR}/list_with_uniprot_id.txt"
 REFERENCE_OUTPUT_FILE="${ALIGNED_DIR}/selected_reference_structures.txt"
