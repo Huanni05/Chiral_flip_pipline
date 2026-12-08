@@ -5,7 +5,8 @@
 #   python -m pip install -e .
 #
 # RDKit and BioPython are more reliable from conda-forge than from pip.
-# CDPKit is not on conda-forge; install it with pip (also listed in environment.yml).
+# gemmi builds the CCP4 map in the EDIA step. CDPKit and gemmi are installed
+# with pip (also listed in environment.yml).
 #
 # Tested in categorize_pipeline (Python 3.13.15):
 #   RDKit 2026.03.5, BioPython 1.88, pandas 3.0.5, numpy 2.5.2,
@@ -17,6 +18,7 @@ pytz
 tqdm
 requests
 biopython
+gemmi
 matplotlib>=3.7
 seaborn>=0.13
 scikit-learn>=1.3

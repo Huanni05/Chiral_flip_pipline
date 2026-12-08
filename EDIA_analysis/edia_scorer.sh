@@ -67,8 +67,8 @@ Options:
   -jobs, --jobs N       Run up to N structures at a time (default: 1)
   -h, --help            Show this help message
 
-Requires gemmi (pip install gemmi, or the gemmi command on PATH) and an
-activated EDIAscorer license.
+Requires gemmi from the categorize_pipeline conda env and an activated
+EDIAscorer license.
 EOF
 }
 
@@ -110,8 +110,7 @@ gemmi_available() {
 require_tools() {
     if ! gemmi_available; then
         echo "Error: gemmi is not available." >&2
-        echo "Install the Python package with: pip install gemmi" >&2
-        echo "or install the gemmi command-line program and put it on PATH." >&2
+        echo "Activate the categorize_pipeline conda env. gemmi is listed in environment.yml." >&2
         exit 1
     fi
     if ! command -v python3 >/dev/null 2>&1; then

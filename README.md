@@ -13,7 +13,7 @@ You need all of the following before running the pipeline. Creating the conda en
 
 | What | Detail |
 | ---- | ------ |
-| Python 3.13 conda env `categorize_pipeline` | From `environment.yml`. Provides RDKit, BioPython, pandas, CDPKit (CDPL), and the other Python packages. |
+| Python 3.13 conda env `categorize_pipeline` | From `environment.yml`. Provides RDKit, BioPython, pandas, gemmi, CDPKit (CDPL), and the other Python packages. |
 | [Schrödinger](https://www.schrodinger.com/) | Commercial license. PrepWizard, `structconvert`, `structalign`. Set `SCHRODINGER` to your install root. |
 | [UniCON](https://www.zbh.uni-hamburg.de/forschung/amd/software/unicon.html) | Academic / non-commercial via the [NAOMI ChemBio Suite](https://software.zbh.uni-hamburg.de). Not shipped here. Place the unpacked tree at `Data_preprocess/unicon_1.5.0/` (`…/unicon` binary). Activate with `./unicon --license …`. |
 | [LigandExtractor](https://www.zbh.uni-hamburg.de/forschung/amd/software/ligandextractor.html) | Same NAOMI terms as UniCON. Not shipped here. Place the unpacked tree at `Alignment/LigandExtractor_1.0.1/` (`…/LigandExtractor` binary). Activate with `./LigandExtractor --license …`. |

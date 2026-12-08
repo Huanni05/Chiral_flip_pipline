@@ -20,3 +20,4 @@ dependencies:
   - umap-learn
   - pip:
       - CDPKit>=1.3.0
+      - gemmi

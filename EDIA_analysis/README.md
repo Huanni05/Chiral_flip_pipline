@@ -9,7 +9,6 @@ Scripts in this folder write under [`../Data/EDIA_analysis/`](../Data/EDIA_analy
 From this folder, with the EDIAscorer license already activated:
 
 ```bash
-pip install gemmi
 ./EDIAscorer_1.4.0/EDIAscorer --license <license key>
 
 ./edia_scorer.sh -pdb {PDB code}
@@ -18,7 +17,7 @@ pip install gemmi
 
 `-pdb` scores one PDB code. `-jobs` is how many structures to score at once (default 1). A code that already has `structure_scores/{pdb}structurescores.csv` is skipped. EM and NMR entries are not scored.
 
-`gemmi` builds the 2Fo-Fc CCP4 map from the PDBe validation structure-factor CIF. `pip install gemmi` provides the Python package used here. If the `gemmi` command is on `PATH`, the script uses that instead.
+`gemmi` builds the 2Fo-Fc CCP4 map from the PDBe validation structure-factor CIF. It is installed with the `categorize_pipeline` conda env. If the `gemmi` command is on `PATH`, the script uses that instead.
 
 ## What the scorer does
 
