@@ -29,7 +29,7 @@ Needs RDKit, `requests`, `tqdm`, [UniCON](https://www.zbh.uni-hamburg.de/forschu
 | 1.1a | `extract_split_ligands.sh` | One SDF per ligand |
 | 1.1b | `convert_sdf_to_inchi.py` | `all_inchis_dict.txt` |
 | 1.1c | `classify_chiral_compounds.py` | `one_chiral_flip_pairs.txt`, `summary.txt`, and the two pair SDFs |
-| 1.2–1.3 | `filter_and_annotate_enantiomers.py` | `filtered_one_chiral_flip` SDF and index, UniProt map |
+| 1.2–1.3 | `Druglikeness_filter_and_UniprotID_mapping.py` | `filtered_one_chiral_flip` SDF and index, UniProt map |
 | 1.4 | `group_one_chiral_flip.py` | `one_chiral_flip_groups/`, `grouped_one_chiral_flip_pdb_ids.txt`, `grouped_one_chiral_flip_ligand_ids.txt` |
 | 1.5 | `maestro_protein_preparation.sh` | `{pdb}_prepped.mae` for those PDB ids |
 

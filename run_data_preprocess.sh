@@ -149,9 +149,9 @@ step "Step 1.1c: Classify chiral compounds"
 
 step "Step 1.2-1.3: Filter drug-like one-chiral-flip groups and annotate"
 if [[ "$SKIP_UNIPROT" -eq 1 ]]; then
-    "$PYTHON" filter_and_annotate_enantiomers.py --skip-uniprot
+    "$PYTHON" Druglikeness_filter_and_UniprotID_mapping.py --skip-uniprot
 else
-    "$PYTHON" filter_and_annotate_enantiomers.py
+    "$PYTHON" Druglikeness_filter_and_UniprotID_mapping.py
 fi
 
 if [[ "$SKIP_UNIPROT" -eq 1 ]]; then
