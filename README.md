@@ -17,6 +17,7 @@ You need all of the following before running the pipeline. Creating the conda en
 | [Schrödinger](https://www.schrodinger.com/) | Commercial license. PrepWizard, `structconvert`, `structalign`. Set `SCHRODINGER` to your install root. |
 | [UniCON](https://www.zbh.uni-hamburg.de/forschung/amd/software/unicon.html) | Academic / non-commercial via the [NAOMI ChemBio Suite](https://software.zbh.uni-hamburg.de). Not shipped here. Place the unpacked tree at `Data_preprocess/unicon_1.5.0/` (`…/unicon` binary). Activate with `./unicon --license …`. |
 | [LigandExtractor](https://www.zbh.uni-hamburg.de/forschung/amd/software/ligandextractor.html) | Same NAOMI terms as UniCON. Not shipped here. Place the unpacked tree at `Alignment/LigandExtractor_1.0.1/` (`…/LigandExtractor` binary). Activate with `./LigandExtractor --license …`. |
+| [EDIAscorer](https://www.zbh.uni-hamburg.de/forschung/amd/software/ediascorer.html) | Same NAOMI terms as UniCON. Not shipped here. Place the unpacked tree at `EDIA_analysis/EDIAscorer_1.4.0/` (`…/EDIAscorer` binary). Activate with `./EDIAscorer --license …`. |
 | PDB mmCIF input | Gzipped `*.cif.gz` in **`Data/mmCIF/`**. |
 | Network | RCSB / UniProt APIs during Data Preprocess (unless you skip those steps). |
 
