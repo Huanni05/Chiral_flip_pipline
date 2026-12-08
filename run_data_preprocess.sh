@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run all Data_preprocess steps (1.1-1.4).
+# Run all Data_preprocess steps (1.1-1.5).
 
 if [ -z "${BASH_VERSION:-}" ]; then
     exec /bin/bash "$0" "$@"
@@ -37,7 +37,7 @@ usage() {
     cat <<EOF
 Usage: $(basename "$0") [OPTIONS]
 
-Run the full Data_preprocess pipeline (steps 1.1-1.4).
+Run the full Data_preprocess pipeline (steps 1.1-1.5).
 
 Set SCHRODINGER, MMCIF_SOURCE, and MMCIF_RENAME to your local paths
 before running (see Data_preprocess/README.md). Defaults:
@@ -47,14 +47,14 @@ If MMCIF_SOURCE is Data/test/mmCIF, all outputs go under Data/test/.
 
 Options:
   --skip-uniprot      Skip RCSB UniProt API queries in step 1.3 (also skips grouping)
-  --skip-prepwizard   Skip Schrödinger PrepWizard (step 1.4). Grouping still runs.
+  --skip-prepwizard   Skip Schrödinger PrepWizard (step 1.5). Grouping still runs.
   -h, --help          Show this help message
 
 Environment:
   PYTHON_CMD          Python executable (default: python3, then python)
   MMCIF_SOURCE        PDB mmCIF gzip archive (default: Data/mmCIF)
   MMCIF_RENAME        Decompressed mmCIF directory (default: Data/mmCIF_rename)
-  SCHRODINGER         Schrödinger install root (required for step 1.4
+  SCHRODINGER         Schrödinger install root (required for step 1.5
                     unless --skip-prepwizard is used)
 
 Examples:
@@ -155,24 +155,24 @@ else
 fi
 
 if [[ "$SKIP_UNIPROT" -eq 1 ]]; then
-    step "Step 1.3c: Skipped - grouping needs the UniProt file"
+    step "Step 1.4: Skipped - grouping needs the UniProt file"
 else
-    step "Step 1.3c: Group one-chiral-flip pairs"
+    step "Step 1.4: Group one-chiral-flip pairs"
     "$PYTHON" group_one_chiral_flip.py
 fi
 
 if [[ "$SKIP_PREPWIZARD" -eq 1 ]]; then
-    step "Step 1.4: Skipped - prepwizard disabled"
+    step "Step 1.5: Skipped - prepwizard disabled"
 elif [[ "$SKIP_UNIPROT" -eq 1 ]]; then
-    echo "Error: protein preparation needs the grouped PDB list from step 1.3c." >&2
+    echo "Error: protein preparation needs the grouped PDB list from step 1.4." >&2
     echo "Re-run without --skip-uniprot, or pass --skip-prepwizard." >&2
     exit 1
 elif [[ -z "${SCHRODINGER:-}" ]]; then
-    echo "Error: SCHRODINGER is not set (required for step 1.4)." >&2
+    echo "Error: SCHRODINGER is not set (required for step 1.5)." >&2
     echo "Set SCHRODINGER or use --skip-prepwizard." >&2
     exit 1
 else
-    step "Step 1.4: Prepare protein structures"
+    step "Step 1.5: Prepare protein structures"
     bash maestro_protein_preparation.sh
 fi
 
@@ -183,11 +183,11 @@ echo "  ligand_sdf_structure_from_mmCIF_separated/ step 1.1a"
 echo "  ligand_sdf_structure_from_mmCIF_separated_InChI/ step 1.1b"
 echo "  chiral_classification_results/            steps 1.1c-1.3"
 if [[ "$SKIP_UNIPROT" -eq 0 ]]; then
-    echo "  chiral_classification_results/Uniprot_grouping/  step 1.3c"
+    echo "  chiral_classification_results/Uniprot_grouping/  step 1.4"
 fi
 if [[ "$SKIP_PREPWIZARD" -eq 0 && -n "${SCHRODINGER:-}" ]]; then
-    echo "  Enantiomer_pdbstructure_maeformat/        step 1.4"
-    echo "  Enantiomer_protein_preperation/           step 1.4"
+    echo "  Enantiomer_pdbstructure_maeformat/        step 1.5"
+    echo "  Enantiomer_protein_preperation/           step 1.5"
 fi
 echo ""
 echo "Next: bash run_alignment.sh"

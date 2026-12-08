@@ -30,8 +30,8 @@ Needs RDKit, `requests`, `tqdm`, [UniCON](https://www.zbh.uni-hamburg.de/forschu
 | 1.1b | `convert_sdf_to_inchi.py` | `all_inchis_dict.txt` |
 | 1.1c | `classify_chiral_compounds.py` | `one_chiral_flip_pairs.txt`, `summary.txt`, and the two pair SDFs |
 | 1.2–1.3 | `filter_and_annotate_enantiomers.py` | `filtered_one_chiral_flip` SDF and index, UniProt map |
-| 1.3c | `group_one_chiral_flip.py` | `one_chiral_flip_groups/`, `grouped_one_chiral_flip_pdb_ids.txt`, `grouped_one_chiral_flip_ligand_ids.txt` |
-| 1.4 | `maestro_protein_preparation.sh` | `{pdb}_prepped.mae` for those PDB ids |
+| 1.4 | `group_one_chiral_flip.py` | `one_chiral_flip_groups/`, `grouped_one_chiral_flip_pdb_ids.txt`, `grouped_one_chiral_flip_ligand_ids.txt` |
+| 1.5 | `maestro_protein_preparation.sh` | `{pdb}_prepped.mae` for those PDB ids |
 
 ## How a one-chiral-flip pair is identified
 
@@ -106,13 +106,11 @@ Number of entries in group: 2
 
 `6igz_8CT_F_302` has no `/m`, so its signs stay `35-,36+,37+,38-`. `/m0` on the other ligand also leaves its signs unchanged. The two differ only at center 37. The tag is `S1E1`, not `m0`.
 
-If the same connectivity also has a one-center pair, those ligands are rows in this same group and are labeled `enantiomer`. A flip of every center, with two or more centers, is a multi-center enantiomer and is not written into the one-chiral-flip set. Stereoisomers that differ at two centers and have no one-center path between them are other diastereomers.
-
 ### 1.2 Drug-likeness
 
 The four checks use connectivity only: molecular weight strictly above 181 and below 800, at most 16 hydrogen-bond acceptors, at most 20 rotatable bonds, and at least one ring. Only the group representative is scored. The representative is the first ligand name in alphabetical order.
 
-The representative of the `1bnm` / `1bnv` group is `1bnm_AL8_A_555`. It passes, so `1bnv_AL7_A_555` is kept with it. If the representative fails, or its structure is missing, the whole connectivity group is removed, including any epimer rows in that group. Passing groups are written to `filtered_one_chiral_flip.txt`. `filtered_one_chiral_flip_structure.sdf` and `filtered_one_chiral_flip_representative.sdf` are under `chiral_classification_results/sdf/Drug_likeness_evaluation/`. Every Data Preprocess step writes its counts into `chiral_classification_results/summary.txt`.
+If the representative fails, or its structure is missing, the whole connectivity group is removed, including any epimer rows in that group. Passing groups are written to `filtered_one_chiral_flip.txt`. `filtered_one_chiral_flip_structure.sdf` and `filtered_one_chiral_flip_representative.sdf` are under `chiral_classification_results/sdf/Drug_likeness_evaluation/`. Every Data Preprocess step writes its counts into `chiral_classification_results/summary.txt`.
 
 ### 1.3 UniProt and identifiers
 
@@ -128,7 +126,7 @@ Rows with no UniProt id are marked `NO_UNIPROT_INFO`. The drug-likeness summary 
 
 If `filtered_one_chiral_flip_with_uniprot.txt` already exists, this step does not query UniProt again.
 
-### 1.3c Group by UniProt
+### 1.4 Group by UniProt
 
 Groups are written to `chiral_classification_results/Uniprot_grouping/one_chiral_flip_groups/`. One CSV is one group:
 
@@ -136,23 +134,13 @@ Groups are written to `chiral_classification_results/Uniprot_grouping/one_chiral
 - Same InChI before `/t`, so the ligands share connectivity.
 - At least one pair in that slice.
 
-A pair is either an enantiomer pair, both `m0` and `m1`, or an epimer pair, one `E` number carried by two different `S` numbers. When both kinds are in the same slice they stay in that one CSV. Each row keeps its tag (`m0`, `m1`, or `S1E1`) and its `enantiomer` or `epimer` label. Ligands with no UniProt id are left out. A lone `m0`, or an `S`/`E` tag with no partner, is not written. There is no `one_chiral_flip_unpaired/` folder.
+A pair is either an enantiomer pair, both `m0` and `m1`, or an epimer pair, one `E` number carried by two different `S` numbers. When both kinds are in the same slice they stay in that one CSV. Each row keeps its tag (`m0`, `m1`, or `S1E1`) and its `enantiomer` or `epimer` label.
 
-- `1bnm_AL8_A_555` (`m0`, enantiomer) and `1bnv_AL7_A_555` (`m1`, enantiomer) share UniProt `P00918` and the same InChI before `/t`, so they are one group. The same two InChIs on a different UniProt id are a different group.
-- `6jr2_36J_A_301` and `6jr2_36J_B_301` are tag `S1E1`. `6jr5_ZHB_A_301`, `6jr5_ZHB_B_301`, `6jrb_ZHB_A_301`, and `6jrb_ZHB_B_301` are tag `S2E1`. All six share UniProt `A0A0N9XBU7` and the same InChI before `/t`, so they are one group. `E1` links `S1` and `S2`.
+`grouped_one_chiral_flip_pdb_ids.txt` lists the PDB ids from these groups. `grouped_one_chiral_flip_ligand_ids.txt` copies each grouped ligand's tag onto its name.
 
-`grouped_one_chiral_flip_pdb_ids.txt` lists the PDB ids from these groups. `grouped_one_chiral_flip_ligand_ids.txt` copies each grouped ligand's tag onto its name. Pharmacophore generation reads that list. An enantiomer ends in `_m0` or `_m1`. An epimer ends in its `S`/`E` tag. Several ligands with the same InChI share that tag.
+### 1.5 Protein preparation
 
-```text
-1bnm_AL8_A_555_m0
-1bnv_AL7_A_555_m1
-6jr2_36J_A_301_S1E1
-6jr5_ZHB_A_301_S2E1
-```
-
-### 1.4 Protein preparation
-
-PrepWizard runs only for the PDB ids in that list. `1BNM.cif` and `1bnm.cif` are the same entry. The prepared files are named with the lowercase id: `1bnm.mae` and `1bnm_prepped.mae`.
+PrepWizard runs only for the PDB ids in `grouped_one_chiral_flip_pdb_ids.txt` list. `1BNM.cif` and `1bnm.cif` are the same entry. The prepared files are named with the lowercase id: `1bnm.mae` and `1bnm_prepped.mae`.
 
 If `ligand_sdf_structure_from_mmCIF_separated_InChI/` already exists, steps 1.1a and 1.1b are not run again. Delete the relevant `Data/` folders for a full redo.
 
@@ -164,13 +152,13 @@ ligand_sdf_..._InChI/                          # 1.1b
 chiral_classification_results/                 # 1.1c–1.3
 chiral_classification_results/sdf/Drug_likeness_evaluation/filtered_one_chiral_flip_structure.sdf  # 1.2
 chiral_classification_results/sdf/Drug_likeness_evaluation/filtered_one_chiral_flip_representative.sdf  # 1.2
-chiral_classification_results/summary.txt       # 1.1b–1.3c
+chiral_classification_results/summary.txt       # 1.1b–1.4
 chiral_classification_results/filtered_one_chiral_flip.txt
 chiral_classification_results/filtered_one_chiral_flip_with_uniprot.txt
-chiral_classification_results/Uniprot_grouping/grouped_one_chiral_flip_pdb_ids.txt  # 1.3c
-chiral_classification_results/Uniprot_grouping/grouped_one_chiral_flip_ligand_ids.txt  # 1.3c
-Enantiomer_pdbstructure_maeformat/             # 1.4
-Enantiomer_protein_preperation/                # 1.4 PrepWizard MAE
+chiral_classification_results/Uniprot_grouping/grouped_one_chiral_flip_pdb_ids.txt  # 1.4
+chiral_classification_results/Uniprot_grouping/grouped_one_chiral_flip_ligand_ids.txt  # 1.4
+Enantiomer_pdbstructure_maeformat/             # 1.5
+Enantiomer_protein_preperation/                # 1.5 PrepWizard MAE
 ```
 
 Next: [Alignment](../Alignment/README.md)

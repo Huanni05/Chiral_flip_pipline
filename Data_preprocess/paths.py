@@ -77,7 +77,7 @@ FILTERED_ONE_CHIRAL_FLIP_WITH_UNIPROT_TXT = os.path.join(
     CHIRAL_RESULTS_DIR, "filtered_one_chiral_flip_with_uniprot.txt"
 )
 
-# Step 1.3c — one group per UniProt id and InChI before /t.
+# Step 1.4 — one group per UniProt id and InChI before /t.
 ALIGNMENT_DIR_DATA = os.path.join(BASE_DIR, "Alignment")
 UNIPROT_GROUPING_DIR = os.path.join(CHIRAL_RESULTS_DIR, "Uniprot_grouping")
 ONE_CHIRAL_FLIP_GROUPS_DIR = os.path.join(UNIPROT_GROUPING_DIR, "one_chiral_flip_groups")
@@ -96,7 +96,7 @@ ONE_CHIRAL_FLIP_PARSED_CHAIN_DIR = os.path.join(
     ALIGNMENT_DIR_DATA, "one_chiral_flip_parsed_chain"
 )
 
-# Step 1.4 — protein preparation
+# Step 1.5 — protein preparation
 MAE_OUTPUT_DIR = os.path.join(BASE_DIR, "Enantiomer_pdbstructure_maeformat")
 PREPWIZARD_OUTPUT_DIR = os.path.join(
     BASE_DIR, "Enantiomer_protein_preperation", "Enantiomer_prepwizard_results"

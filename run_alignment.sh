@@ -41,7 +41,7 @@ Usage: $(basename "$0") [OPTIONS]
 
 Run Alignment steps 2.1-2.4.
 
-Prerequisite: complete Data_preprocess (steps 1.1-1.4), especially:
+Prerequisite: complete Data_preprocess (steps 1.1-1.5), especially:
   Data/chiral_classification_results/Uniprot_grouping/one_chiral_flip_groups/
   Data/chiral_classification_results/Uniprot_grouping/grouped_one_chiral_flip_pdb_ids.txt
   Data/Enantiomer_protein_preperation/Enantiomer_prepwizard_results/*_prepped.mae
@@ -114,7 +114,7 @@ require_preprocess_inputs() {
     if [[ "$SKIP_MAE_CONVERT" -eq 0 && -n "${SCHRODINGER:-}" ]]; then
         if [[ ! -d "$prep_mae_dir" ]] || [[ -z "$(find "$prep_mae_dir" -name '*_prepped.mae' -print -quit 2>/dev/null)" ]]; then
             echo "Warning: no *_prepped.mae files under ${prep_mae_dir}"
-            echo "         Run Data_preprocess step 1.4 (maestro_protein_preparation.sh) first."
+            echo "         Run Data_preprocess step 1.5 (maestro_protein_preparation.sh) first."
         fi
     fi
     if [[ "$missing" -eq 1 ]]; then
