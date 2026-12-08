@@ -20,7 +20,7 @@ FILTERED_ENANTIOMER_WITH_UNIPROT_TXT = preprocess_paths.FILTERED_ENANTIOMER_WITH
 PREPWIZARD_OUTPUT_DIR = preprocess_paths.PREPWIZARD_OUTPUT_DIR
 ONE_CHIRAL_FLIP_PDB_IDS = preprocess_paths.ONE_CHIRAL_FLIP_PDB_IDS
 
-# Group CSVs cover enantiomer and epimer pairs. pair_type tells them apart.
+# One CSV per UniProt id and InChI before /t. tag and stereo_label are on each row.
 PAIRED_ENANTIOMERS_DIR = preprocess_paths.ONE_CHIRAL_FLIP_GROUPS_DIR
 SINGLE_ENANTIOMERS_DIR = preprocess_paths.ONE_CHIRAL_FLIP_UNPAIRED_DIR
 GROUPING_SUMMARY = preprocess_paths.ONE_CHIRAL_FLIP_GROUPING_SUMMARY

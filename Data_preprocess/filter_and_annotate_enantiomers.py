@@ -3,8 +3,9 @@
 Steps 1.2–1.3b of the Data Preprocess pipeline.
 
 Drug-likeness is scored once per connectivity group, on the representative
-structure. Passing groups are written as one_chiral_flip. UniProt IDs and
-one_chiral_flip_ids.txt are built from that set.
+structure. Passing groups are written to filtered_one_chiral_flip.txt.
+UniProt IDs are mapped for that set. grouped_one_chiral_flip_ligand_ids.txt keeps only
+ligands that are written into a one-chiral-flip group.
 """
 
 import argparse
@@ -16,6 +17,7 @@ from rdkit import Chem
 from rdkit.Chem import SDWriter
 
 import paths
+from group_one_chiral_flip import collect_groups, load_uniprot_rows
 from utils import filter_molecules, get_uniprotID
 
 
@@ -184,8 +186,60 @@ def map_uniprot_ids(filtered_txt, output_txt):
     return len(identifiers), len(unique_lines), count_without_uniprot
 
 
-def generate_one_chiral_flip_ids(filtered_sdf_path, groups, output_txt):
-    """One id per passed structure. The suffix is that ligand's group tag."""
+def count_unique_pdbs_without_uniprot(uniprot_txt):
+    """How many PDB ids have at least one row marked NO_UNIPROT_INFO."""
+    pdb_ids = set()
+    if not os.path.isfile(uniprot_txt):
+        return 0
+    with open(uniprot_txt, "r") as handle:
+        for line in handle:
+            parts = line.rstrip("\n").split("\t")
+            if len(parts) < 4 or parts[3].strip() != "NO_UNIPROT_INFO":
+                continue
+            pdb_id = (parts[1].strip() or parts[0].split("_")[0]).lower()
+            if pdb_id:
+                pdb_ids.add(pdb_id)
+    print(f"Unique PDBs without UniProt: {len(pdb_ids)}")
+    return len(pdb_ids)
+
+
+def identifiers_with_uniprot(uniprot_txt):
+    """Identifiers that have a real UniProt id on at least one row."""
+    found = set()
+    if not os.path.isfile(uniprot_txt):
+        return found
+    with open(uniprot_txt, "r") as handle:
+        for line in handle:
+            parts = line.rstrip("\n").split("\t")
+            if len(parts) < 4:
+                continue
+            uniprot = parts[3].strip()
+            if uniprot and uniprot != "NO_UNIPROT_INFO":
+                found.add(parts[0].strip())
+    return found
+
+
+def grouped_identifiers(kept, uniprot_txt):
+    """Identifiers that form a one-chiral-flip group: UniProt plus a real pair."""
+    if not os.path.isfile(uniprot_txt):
+        return set()
+    blocks = []
+    for group in kept:
+        block = []
+        for line in group:
+            fields = member_fields(line)
+            if not fields:
+                continue
+            block.append((fields[0], fields[1], fields[2], member_label(line)))
+        if block:
+            blocks.append(block)
+    uniprot_rows, _skipped = load_uniprot_rows(uniprot_txt)
+    grouped = collect_groups(blocks, uniprot_rows)
+    return {member["identifier"] for group in grouped for member in group["members"]}
+
+
+def generate_one_chiral_flip_ids(filtered_sdf_path, groups, grouped_names, uniprot_names, output_txt):
+    """One id per passed structure that belongs to a one-chiral-flip group."""
     paths.ensure_parent_dir(output_txt)
     tags = {}
     for group in groups:
@@ -194,18 +248,29 @@ def generate_one_chiral_flip_ids(filtered_sdf_path, groups, output_txt):
             if fields and fields[0] not in tags:
                 tags[fields[0]] = fields[2]
 
+    if not grouped_names:
+        print("No grouped ligands; writing an empty id list")
+
     if not os.path.isfile(filtered_sdf_path):
         print(f"Filtered structure SDF not found: {filtered_sdf_path}")
         open(output_txt, "w").close()
-        return 0, 0, 0
+        return 0, 0, 0, 0, 0
 
     flip_ids = []
     unique_pdbids = set()
     missing_tag = 0
+    skipped_no_uniprot = 0
+    skipped_not_grouped = 0
     for mol in Chem.SDMolSupplier(filtered_sdf_path, removeHs=False):
         if mol is None:
             continue
         name = mol.GetProp("_Name").strip() if mol.HasProp("_Name") else ""
+        if name not in grouped_names:
+            if name in uniprot_names:
+                skipped_not_grouped += 1
+            else:
+                skipped_no_uniprot += 1
+            continue
         suffix = tags.get(name, "")
         if suffix:
             flip_ids.append(f"{name}_{suffix}")
@@ -213,8 +278,7 @@ def generate_one_chiral_flip_ids(filtered_sdf_path, groups, output_txt):
             missing_tag += 1
             print(f"No identifier tag for {name}")
             flip_ids.append(name)
-        if name:
-            unique_pdbids.add(name.split("_")[0])
+        unique_pdbids.add(name.split("_")[0])
 
     with open(output_txt, "w") as handle:
         for flip_id in flip_ids:
@@ -222,9 +286,11 @@ def generate_one_chiral_flip_ids(filtered_sdf_path, groups, output_txt):
 
     print(f"Wrote {len(flip_ids)} IDs to {output_txt}")
     print(f"Unique PDB IDs: {len(unique_pdbids)}")
+    print(f"Identifiers left out (no UniProt): {skipped_no_uniprot}")
+    print(f"Identifiers left out (not grouped): {skipped_not_grouped}")
     if missing_tag:
         print(f"Structures missing an identifier tag: {missing_tag}")
-    return len(flip_ids), len(unique_pdbids), missing_tag
+    return len(flip_ids), len(unique_pdbids), missing_tag, skipped_no_uniprot, skipped_not_grouped
 
 
 def _member_count(groups):
@@ -292,7 +358,10 @@ def run_all(skip_uniprot=False):
         uniprot_queried = uniprot_rows = uniprot_missing = None
     elif os.path.isfile(uniprot_path):
         print(f"=== Step 1.3: Skipped, UniProt file already exists: {uniprot_path} ===")
-        uniprot_note = "UniProt mapping: skipped (one_chiral_flip_with_uniprot.txt already exists)"
+        uniprot_note = (
+            "UniProt mapping: skipped "
+            f"({os.path.basename(uniprot_path)} already exists)"
+        )
         uniprot_queried = uniprot_rows = uniprot_missing = None
     else:
         print("=== Step 1.3: Map UniProt IDs ===")
@@ -301,11 +370,18 @@ def run_all(skip_uniprot=False):
             uniprot_path,
         )
         uniprot_note = None
+    unique_pdb_count = (
+        count_unique_pdbs_without_uniprot(uniprot_path)
+        if os.path.isfile(uniprot_path)
+        else None
+    )
 
-    print("=== Step 1.3b: Generate one_chiral_flip_ids.txt ===")
-    n_ids, n_pdb, missing_tags = generate_one_chiral_flip_ids(
+    print("=== Step 1.3b: Generate grouped_one_chiral_flip_ligand_ids.txt ===")
+    n_ids, n_pdb, missing_tags, skipped_no_uniprot, skipped_not_grouped = generate_one_chiral_flip_ids(
         paths.FILTERED_ENANTIOMER_STRUCTURE_SDF,
         kept,
+        grouped_identifiers(kept, uniprot_path),
+        identifiers_with_uniprot(uniprot_path),
         paths.DB_IDS_WITH_M_LAYER,
     )
 
@@ -338,10 +414,14 @@ def run_all(skip_uniprot=False):
             f"UniProt mapping rows: {uniprot_rows}",
             f"Entries without UniProt info: {uniprot_missing}",
         ])
+    if unique_pdb_count is not None:
+        summary_lines.append(f"Unique PDBs without UniProt: {unique_pdb_count}")
     summary_lines.extend([
         "",
-        f"one_chiral_flip_ids.txt lines: {n_ids}",
+        f"grouped_one_chiral_flip_ligand_ids.txt lines: {n_ids}",
         f"Unique PDB IDs: {n_pdb}",
+        f"Identifiers left out (no UniProt): {skipped_no_uniprot}",
+        f"Identifiers left out (not grouped): {skipped_not_grouped}",
         f"Structures missing an identifier tag: {missing_tags}",
         "",
         f"Total script execution time: {readable_time}",
@@ -354,7 +434,7 @@ def run_all(skip_uniprot=False):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Filter drug-like one-chiral-flip groups, map UniProt IDs, and generate one_chiral_flip_ids.txt"
+        description="Filter drug-like one-chiral-flip groups, map UniProt IDs, and generate grouped_one_chiral_flip_ligand_ids.txt"
     )
     parser.add_argument(
         "--skip-uniprot",

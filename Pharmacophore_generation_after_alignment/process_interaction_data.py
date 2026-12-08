@@ -120,8 +120,6 @@ def load_paired_groups(paired_dir: str) -> List[PairedGroup]:
         df = pd.read_csv(csv_path)
         if df.empty:
             continue
-        if "pair_type" in df.columns and str(df["pair_type"].iloc[0]).strip() == "epimer":
-            continue
         uniprot_id = str(df["uniprot_id"].iloc[0])
         inchi_hash = str(df["inchi_hash"].iloc[0])
         group_id = ""
@@ -143,12 +141,21 @@ def load_paired_groups(paired_dir: str) -> List[PairedGroup]:
                 continue
             seen.add(ident)
             inchi = str(row["InChI"])
-            m_layer = str(row.get("m_layer", ""))
+            tag = ""
+            for column in ("tag", "epimer_tag", "m_layer"):
+                if column not in row.index:
+                    continue
+                value = row[column]
+                if pd.isna(value):
+                    continue
+                tag = str(value).strip()
+                if tag:
+                    break
             group.members.append(
                 GroupMember(
                     identifier=ident,
                     inchi=inchi,
-                    m_layer=m_layer,
+                    m_layer=tag,
                     inchi_hash=inchi_hash,
                 )
             )

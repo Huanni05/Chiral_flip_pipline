@@ -182,9 +182,8 @@ echo "  ligand_sdf_structure_from_mmCIF/          step 1.1a"
 echo "  ligand_sdf_structure_from_mmCIF_separated/ step 1.1a"
 echo "  ligand_sdf_structure_from_mmCIF_separated_InChI/ step 1.1b"
 echo "  chiral_classification_results/            steps 1.1c-1.3"
-echo "  one_chiral_flip_ids.txt                   step 1.3b"
 if [[ "$SKIP_UNIPROT" -eq 0 ]]; then
-    echo "  chiral_classification_results/Uniprot_grouping/  step 1.3c"
+    echo "  chiral_classification_results/Uniprot_grouping/  step 1.3b-1.3c"
 fi
 if [[ "$SKIP_PREPWIZARD" -eq 0 && -n "${SCHRODINGER:-}" ]]; then
     echo "  Enantiomer_pdbstructure_maeformat/        step 1.4"

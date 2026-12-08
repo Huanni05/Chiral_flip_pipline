@@ -18,7 +18,7 @@ LIGAND_SDF_DIR="${ALIGNMENT_DIR}/one_chiral_flip_aligned_ligandextract"
 CANONICAL_SDF_DIR="${PHARMACOPHORE_DIR}/Enantiomer_aligned_structure_ligandextract_canonical"
 OUTPUT_DIR="${PHARMACOPHORE_DIR}/Pharmacophore_generation_results"
 INTERACTION_DATA_DIR="${PHARMACOPHORE_DIR}/Interaction_data"
-LIGAND_LIST="${WORK_DIR}/one_chiral_flip_ids.txt"
+LIGAND_LIST="${WORK_DIR}/chiral_classification_results/Uniprot_grouping/grouped_one_chiral_flip_ligand_ids.txt"
 PAIRED_LIGAND_IDS="${PHARMACOPHORE_DIR}/paired_ligand_ids.txt"
 
 FAILED_JOBS_FILE="${PHARMACOPHORE_DIR}/generation_failed_jobs.txt"
@@ -79,13 +79,13 @@ ids = set()
 for path in sorted(glob.glob(os.path.join(paired_dir, "*.csv"))):
     with open(path, newline="") as f:
         for row in csv.DictReader(f):
-            if (row.get("pair_type") or "enantiomer").strip() == "epimer":
+            ident = (row.get("identifier") or "").strip()
+            tag = (row.get("tag") or row.get("epimer_tag") or row.get("m_layer") or "").strip()
+            if not ident:
                 continue
-            ident = row["identifier"].strip()
-            m_layer = row.get("m_layer", "").strip()
             ids.add(ident)
-            if m_layer:
-                ids.add(f"{ident}_{m_layer}")
+            if tag:
+                ids.add(f"{ident}_{tag}")
 with open(out_path, "w") as f:
     for item in sorted(ids):
         f.write(item + "\n")

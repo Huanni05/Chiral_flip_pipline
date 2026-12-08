@@ -29,7 +29,7 @@ from editing_meastro_property_new import load_user_ids_by_group
 
 _NO_SCORE_FILE = "no_EDIA_result_for_this_PDB_structure"
 _NO_MATCHING_LIGAND = "no matching ligand"
-_M_LAYER = re.compile(r"^m\d+$")
+_TAG_SUFFIX = re.compile(r"^(?:m\d+|S\d+E\d+(?:;S\d+E\d+)*)$")
 _COLUMNS = (
     "user_id",
     "pdb_id",
@@ -44,12 +44,12 @@ def ligand_fields_from_user_id(user_id: str) -> tuple[str, str, str, str] | None
     """Return ``(pdb_id, ligand_id, chain_id, residue_number)``.
 
     A user id is ``{uniprot}_{pdb}_{ligand}_{chain}_{residue}`` with an
-    optional trailing ``_mN``. The UniProt prefix may contain commas. The
-    last four ``_`` fields after the m-layer are PDB, ligand, chain, and
-    residue.
+    optional trailing tag (``m0``, ``m1``, or ``S1E1``). The UniProt prefix
+    may contain commas. The last four ``_`` fields after the tag are PDB,
+    ligand, chain, and residue.
     """
     parts = user_id.split("_")
-    if parts and _M_LAYER.match(parts[-1]):
+    if parts and _TAG_SUFFIX.match(parts[-1]):
         parts = parts[:-1]
     if len(parts) < 4:
         return None

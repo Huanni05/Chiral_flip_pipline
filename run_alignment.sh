@@ -43,7 +43,7 @@ Run Alignment steps 2.1-2.4.
 
 Prerequisite: complete Data_preprocess (steps 1.1-1.4), especially:
   Data/chiral_classification_results/Uniprot_grouping/one_chiral_flip_groups/
-  Data/chiral_classification_results/Uniprot_grouping/one_chiral_flip_pdb_ids.txt
+  Data/chiral_classification_results/Uniprot_grouping/grouped_one_chiral_flip_pdb_ids.txt
   Data/Enantiomer_protein_preperation/Enantiomer_prepwizard_results/*_prepped.mae
 
 Existing prep PDBs, parsed chains, and ligand SDFs are skipped. Delete
@@ -102,8 +102,8 @@ step() {
 require_preprocess_inputs() {
     local missing=0
     local grouping_dir="${DATA_DIR}/chiral_classification_results/Uniprot_grouping"
-    if [[ ! -f "${grouping_dir}/one_chiral_flip_pdb_ids.txt" ]]; then
-        echo "Missing: ${grouping_dir}/one_chiral_flip_pdb_ids.txt"
+    if [[ ! -f "${grouping_dir}/grouped_one_chiral_flip_pdb_ids.txt" ]]; then
+        echo "Missing: ${grouping_dir}/grouped_one_chiral_flip_pdb_ids.txt"
         missing=1
     fi
     if [[ ! -d "${grouping_dir}/one_chiral_flip_groups" ]]; then

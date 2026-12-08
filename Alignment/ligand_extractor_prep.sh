@@ -75,11 +75,7 @@ for path in sorted(glob.glob(os.path.join(paired_dir, "*.csv"))):
     with open(path, newline="") as f:
         for row in csv.DictReader(f):
             ident = (row.get("identifier") or "").strip()
-            pair_type = (row.get("pair_type") or "enantiomer").strip()
-            if pair_type == "epimer":
-                suffix = (row.get("epimer_tag") or "").strip()
-            else:
-                suffix = (row.get("m_layer") or "").strip()
+            suffix = (row.get("tag") or row.get("epimer_tag") or row.get("m_layer") or "").strip()
             if ident and suffix:
                 ids.add(f"{ident}_{suffix}")
 for item in sorted(ids):
@@ -93,7 +89,7 @@ if [[ ${#paired_ligand_ids[@]} -eq 0 ]]; then
 else
 for full_id in "${paired_ligand_ids[@]}"; do
     IFS='_' read -r pdb_id het chain resseq rest <<< "$full_id"
-    m_layer="${full_id##*_}"
+    tag="${full_id##*_}"
 
     if [ -z "$pdb_id" ] || [ -z "$het" ] || [ -z "$chain" ] || [ -z "$resseq" ]; then
         msg="Warning: Could not parse ligand identifier from '$full_id'"
@@ -131,7 +127,7 @@ for full_id in "${paired_ligand_ids[@]}"; do
     fi
 
     for matched_complex_file in "${matched_files[@]}"; do
-        output_folder="${LIGAND_OUT_BASE_DIR}/${pdb_id}_${ligand_identifier}_${m_layer}"
+        output_folder="${LIGAND_OUT_BASE_DIR}/${pdb_id}_${ligand_identifier}_${tag}"
         output_file="${output_folder}.sdf"
         if [ -e "$output_file" ]; then
             echo "Output $output_file exists; skipping."

@@ -46,7 +46,7 @@ Prerequisite: complete Alignment (steps 2.1-2.4), especially:
   Data/chiral_classification_results/Uniprot_grouping/one_chiral_flip_groups/
   Data/Alignment/one_chiral_flip_aligned_structures/
   Data/Alignment/one_chiral_flip_aligned_ligandextract/
-  Data/one_chiral_flip_ids.txt
+  Data/chiral_classification_results/Uniprot_grouping/grouped_one_chiral_flip_ligand_ids.txt
 
 Existing canonical SDFs, PML files, and interaction TSVs are skipped.
 Delete Data/Pharmacophore/ yourself if you need a full redo.
@@ -104,8 +104,8 @@ require_alignment_inputs() {
         echo "Missing: ${DATA_DIR}/Alignment/one_chiral_flip_aligned_ligandextract/"
         missing=1
     fi
-    if [[ ! -f "${DATA_DIR}/one_chiral_flip_ids.txt" ]]; then
-        echo "Missing: ${DATA_DIR}/one_chiral_flip_ids.txt"
+    if [[ ! -f "${DATA_DIR}/chiral_classification_results/Uniprot_grouping/grouped_one_chiral_flip_ligand_ids.txt" ]]; then
+        echo "Missing: ${DATA_DIR}/chiral_classification_results/Uniprot_grouping/grouped_one_chiral_flip_ligand_ids.txt"
         missing=1
     fi
     if [[ "$missing" -eq 1 ]]; then

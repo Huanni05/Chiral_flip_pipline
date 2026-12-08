@@ -2,13 +2,11 @@
 """
 Group one-chiral-flip rows before protein preparation.
 
-Enantiomer rows that share a UniProt ID and the same InChI before /m are one
-group. The group is an m-pair when both /m0 and /m1 are present.
-
-Epimer rows are grouped inside one classification block. E numbers restart in
-each block. Within one UniProt ID, an E number that has two different S numbers
-links those ligands. Connected ligands stay in one group, including repeated tags.
-A block that also contains enantiomer rows keeps those rows on the m0/m1 path.
+One group is the same UniProt id and the same InChI before /t, when that
+slice contains at least one pair. An enantiomer pair has both m0 and m1.
+An epimer pair is one E number carried by two different S numbers. Both
+kinds stay in one CSV. Each row keeps its tag and its enantiomer or epimer
+label.
 """
 
 from __future__ import annotations
@@ -25,11 +23,6 @@ import paths
 _SE_PIECE = re.compile(r"S(\d+)(?:E(\d+))?")
 
 
-def inchi_before_m_layer(inchi: str) -> str:
-    idx = inchi.find("/m")
-    return inchi[:idx] if idx != -1 else inchi
-
-
 def inchi_before_t_layer(inchi: str) -> str:
     idx = inchi.find("/t")
     return inchi[:idx] if idx != -1 else inchi
@@ -37,11 +30,6 @@ def inchi_before_t_layer(inchi: str) -> str:
 
 def short_hash(text: str) -> str:
     return hashlib.sha1(text.encode()).hexdigest()[:10]
-
-
-def get_m_layer(inchi: str) -> str:
-    match = re.search(r"/m(\d+)", inchi)
-    return f"m{match.group(1)}" if match else ""
 
 
 def epimer_pieces(tag: str) -> list[tuple[int, int | None]]:
@@ -80,18 +68,6 @@ def iter_group_blocks(path: str):
         yield block
 
 
-def split_block(block):
-    """Enantiomer rows stay on the m0/m1 path. Epimer rows stay in this block."""
-    enantiomer_ids = []
-    epimer_members = []
-    for identifier, inchi, tag, label in block:
-        if label == "epimer" or (label != "enantiomer" and is_epimer_tag(tag)):
-            epimer_members.append((identifier, inchi, tag))
-        else:
-            enantiomer_ids.append(identifier)
-    return enantiomer_ids, epimer_members
-
-
 def load_uniprot_rows(path: str) -> tuple[dict[str, dict], int]:
     rows = {}
     skipped = 0
@@ -114,119 +90,72 @@ def load_uniprot_rows(path: str) -> tuple[dict[str, dict], int]:
                 "inchi": inchi,
                 "uniprot_id": uniprot_id,
                 "chain_id": chain_id,
-                "m_layer": get_m_layer(inchi),
-                "inchi_before_m": inchi_before_m_layer(inchi),
             }
     return rows, skipped
 
 
-def group_m_pairs(rows: list[dict]) -> tuple[dict, dict]:
-    groups = defaultdict(list)
-    for row in rows:
-        row["inchi_hash"] = short_hash(row["inchi_before_m"])
-        groups[(row["uniprot_id"], row["inchi_hash"])].append(row)
-    paired = {}
-    unpaired = {}
-    for key, members in groups.items():
-        layers = {member["m_layer"] for member in members if member["m_layer"]}
-        if "m0" in layers and "m1" in layers:
-            paired[key] = members
-        else:
-            unpaired[key] = members
-    return paired, unpaired
+def slice_has_pair(members: list[dict]) -> bool:
+    """True when the slice has an m0/m1 pair or one E on two different S numbers."""
+    m_tags = set()
+    by_e = defaultdict(set)
+    for member in members:
+        tag = member["tag"]
+        label = member["label"]
+        if tag in ("m0", "m1") and label != "epimer":
+            m_tags.add(tag)
+        if label == "epimer" or is_epimer_tag(tag):
+            for structure_id, pair_id in epimer_pieces(tag):
+                if pair_id is not None:
+                    by_e[pair_id].add(structure_id)
+    if "m0" in m_tags and "m1" in m_tags:
+        return True
+    return any(len(structure_ids) >= 2 for structure_ids in by_e.values())
 
 
-def epimer_components(ligands: list[dict]) -> list[list[dict]]:
-    """Ligands already share one classification block and one UniProt ID."""
-    by_pair = defaultdict(list)
-    for index, ligand in enumerate(ligands):
-        for structure_id, pair_id in ligand["pieces"]:
-            if pair_id is not None:
-                by_pair[pair_id].append((index, structure_id))
-
-    parent = list(range(len(ligands)))
-
-    def find(index: int) -> int:
-        while parent[index] != index:
-            parent[index] = parent[parent[index]]
-            index = parent[index]
-        return index
-
-    def union(left: int, right: int) -> None:
-        left_root = find(left)
-        right_root = find(right)
-        if left_root != right_root:
-            parent[right_root] = left_root
-
-    linked = set()
-    for items in by_pair.values():
-        structure_ids = {structure_id for _, structure_id in items}
-        if len(structure_ids) < 2:
-            continue
-        first = items[0][0]
-        for index, _structure_id in items[1:]:
-            union(first, index)
-        for index, _structure_id in items:
-            linked.add(index)
-
-    buckets = defaultdict(list)
-    for index in linked:
-        buckets[find(index)].append(ligands[index])
-    return [members for members in buckets.values() if len(members) >= 2]
-
-
-def group_epimers(blocks, uniprot_rows: dict[str, dict]) -> list[dict]:
-    grouped = []
-    for block_index, members in enumerate(blocks):
-        by_uniprot = defaultdict(list)
-        for identifier, inchi, tag in members:
+def collect_groups(blocks, uniprot_rows: dict[str, dict]) -> list[dict]:
+    """One record per UniProt id and InChI before /t that contains a pair."""
+    slices = defaultdict(list)
+    seen = set()
+    for block in blocks:
+        for identifier, inchi, tag, label in block:
             row = uniprot_rows.get(identifier)
             if row is None:
                 continue
-            ligand = dict(row)
-            ligand["epimer_tag"] = tag
-            ligand["pieces"] = epimer_pieces(tag)
-            by_uniprot[row["uniprot_id"]].append(ligand)
-        for uniprot_id, ligands in by_uniprot.items():
-            by_connectivity = defaultdict(list)
-            for ligand in ligands:
-                by_connectivity[inchi_before_t_layer(ligand["inchi"])].append(ligand)
-            for before_t, subset in by_connectivity.items():
-                for component in epimer_components(subset):
-                    signature = "\t".join(
-                        [
-                            str(block_index),
-                            uniprot_id,
-                            before_t,
-                            "|".join(sorted(item["identifier"] for item in component)),
-                        ]
-                    )
-                    inchi_hash = short_hash(signature)
-                    for item in component:
-                        item["inchi_hash"] = inchi_hash
-                    grouped.append(
-                        {
-                            "uniprot_id": uniprot_id,
-                            "inchi_hash": inchi_hash,
-                            "members": component,
-                        }
-                    )
-    return grouped
+            before_t = inchi_before_t_layer(inchi)
+            key = (row["uniprot_id"], before_t, identifier)
+            if key in seen:
+                continue
+            seen.add(key)
+            member = dict(row)
+            member["inchi"] = inchi
+            member["tag"] = tag
+            if label in ("enantiomer", "epimer"):
+                member["label"] = label
+            elif is_epimer_tag(tag):
+                member["label"] = "epimer"
+            else:
+                member["label"] = "enantiomer"
+            slices[(row["uniprot_id"], before_t)].append(member)
 
-
-def assign_group_ids(paired: dict, epimer_groups: list[dict], unpaired: dict) -> dict:
-    mapping = {}
-    index = 1
-    for key in sorted(paired):
-        mapping[("m",) + key] = f"g{index:06d}"
-        index += 1
-    for group in sorted(epimer_groups, key=lambda item: (item["uniprot_id"], item["inchi_hash"])):
-        mapping[("epimer", group["uniprot_id"], group["inchi_hash"])] = f"g{index:06d}"
-        index += 1
-    for key in sorted(unpaired):
-        mapping[("unpaired",) + key] = f"g{index:06d}"
-        index += 1
-    return mapping
+    groups = []
+    for (uniprot_id, before_t), members in slices.items():
+        if not slice_has_pair(members):
+            continue
+        inchi_hash = short_hash(before_t)
+        for member in members:
+            member["inchi_hash"] = inchi_hash
+        groups.append(
+            {
+                "uniprot_id": uniprot_id,
+                "before_t": before_t,
+                "inchi_hash": inchi_hash,
+                "members": members,
+            }
+        )
+    groups.sort(key=lambda item: (item["uniprot_id"], item["before_t"]))
+    for index, group in enumerate(groups, start=1):
+        group["group_id"] = f"g{index:06d}"
+    return groups
 
 
 def _clear_csvs(directory: str) -> None:
@@ -237,115 +166,84 @@ def _clear_csvs(directory: str) -> None:
             os.remove(os.path.join(directory, name))
 
 
-def write_member_csv(path: str, group_id: str, members: list[dict], pair_type: str) -> None:
+def _remove_stale_csvs(directory: str) -> None:
+    if not os.path.isdir(directory):
+        return
+    for name in os.listdir(directory):
+        if name.endswith(".csv"):
+            os.remove(os.path.join(directory, name))
+
+
+def write_member_csv(path: str, group: dict) -> None:
     fieldnames = [
         "group_id",
-        "pair_type",
         "identifier",
         "pdb_id",
         "chain_id",
         "InChI",
-        "m_layer",
+        "tag",
+        "stereo_label",
         "uniprot_id",
         "inchi_hash",
     ]
-    if pair_type == "epimer":
-        fieldnames.append("epimer_tag")
     with open(path, "w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fieldnames)
         writer.writeheader()
-        for member in sorted(members, key=lambda item: item["identifier"]):
-            row = {
-                "group_id": group_id,
-                "pair_type": pair_type,
-                "identifier": member["identifier"],
-                "pdb_id": member["pdb_id"],
-                "chain_id": member["chain_id"],
-                "InChI": member["inchi"],
-                "m_layer": member["m_layer"],
-                "uniprot_id": member["uniprot_id"],
-                "inchi_hash": member["inchi_hash"],
-            }
-            if pair_type == "epimer":
-                row["epimer_tag"] = member.get("epimer_tag", "")
-            writer.writerow(row)
+        for member in sorted(group["members"], key=lambda item: item["identifier"]):
+            writer.writerow(
+                {
+                    "group_id": group["group_id"],
+                    "identifier": member["identifier"],
+                    "pdb_id": member["pdb_id"],
+                    "chain_id": member["chain_id"],
+                    "InChI": member["inchi"],
+                    "tag": member["tag"],
+                    "stereo_label": member["label"],
+                    "uniprot_id": member["uniprot_id"],
+                    "inchi_hash": member["inchi_hash"],
+                }
+            )
 
 
-def write_outputs(paired, epimer_groups, unpaired, group_ids, skipped: int) -> None:
+def write_outputs(groups: list[dict], skipped: int) -> None:
     _clear_csvs(paths.ONE_CHIRAL_FLIP_GROUPS_DIR)
-    _clear_csvs(paths.ONE_CHIRAL_FLIP_UNPAIRED_DIR)
+    _remove_stale_csvs(paths.ONE_CHIRAL_FLIP_UNPAIRED_DIR)
     paths.ensure_parent_dir(paths.ONE_CHIRAL_FLIP_GROUP_MANIFEST)
 
     manifest_rows = []
-    for key, members in sorted(paired.items()):
-        group_id = group_ids[("m",) + key]
-        uniprot_id, inchi_hash = key
-        write_member_csv(
-            os.path.join(paths.ONE_CHIRAL_FLIP_GROUPS_DIR, f"{group_id}_inchi_{inchi_hash}.csv"),
-            group_id,
-            members,
-            pair_type="enantiomer",
-        )
-        manifest_rows.append((group_id, "enantiomer", uniprot_id, inchi_hash))
-
-    for group in sorted(epimer_groups, key=lambda item: (item["uniprot_id"], item["inchi_hash"])):
-        group_id = group_ids[("epimer", group["uniprot_id"], group["inchi_hash"])]
+    for group in groups:
         write_member_csv(
             os.path.join(
                 paths.ONE_CHIRAL_FLIP_GROUPS_DIR,
-                f"{group_id}_inchi_{group['inchi_hash']}.csv",
+                f"{group['group_id']}_inchi_{group['inchi_hash']}.csv",
             ),
-            group_id,
-            group["members"],
-            pair_type="epimer",
+            group,
         )
-        manifest_rows.append((group_id, "epimer", group["uniprot_id"], group["inchi_hash"]))
-
-    for key, members in sorted(unpaired.items()):
-        group_id = group_ids[("unpaired",) + key]
-        uniprot_id, inchi_hash = key
-        write_member_csv(
-            os.path.join(paths.ONE_CHIRAL_FLIP_UNPAIRED_DIR, f"{group_id}_inchi_{inchi_hash}.csv"),
-            group_id,
-            members,
-            pair_type="unpaired",
+        manifest_rows.append(
+            (group["group_id"], "one_chiral_flip", group["uniprot_id"], group["inchi_hash"])
         )
-        manifest_rows.append((group_id, "unpaired", uniprot_id, inchi_hash))
 
     with open(paths.ONE_CHIRAL_FLIP_GROUP_MANIFEST, "w") as handle:
         handle.write("group_id\tkind\tuniprot_id\tinchi_hash\n")
-        for row in sorted(manifest_rows):
+        for row in manifest_rows:
             handle.write("\t".join(row) + "\n")
 
-    pdb_ids = {
-        member["pdb_id"]
-        for members in paired.values()
-        for member in members
-    }
-    pdb_ids.update(
-        member["pdb_id"] for group in epimer_groups for member in group["members"]
-    )
+    pdb_ids = {member["pdb_id"] for group in groups for member in group["members"]}
     paths.ensure_parent_dir(paths.ONE_CHIRAL_FLIP_PDB_IDS)
     with open(paths.ONE_CHIRAL_FLIP_PDB_IDS, "w") as handle:
         for pdb_id in sorted(pdb_ids):
             handle.write(pdb_id + "\n")
 
-    paired_entries = sum(len(members) for members in paired.values())
-    epimer_entries = sum(len(group["members"]) for group in epimer_groups)
-    unpaired_entries = sum(len(members) for members in unpaired.values())
+    entries = sum(len(group["members"]) for group in groups)
     lines = [
         "=== One-chiral-flip grouping summary ===",
-        f"M-pair groups: {len(paired)} ({paired_entries} entries)",
-        f"Epimer groups: {len(epimer_groups)} ({epimer_entries} entries)",
-        f"Unpaired groups: {len(unpaired)} ({unpaired_entries} entries)",
+        f"One-chiral-flip groups: {len(groups)} ({entries} entries)",
         f"PDB ids to prepare: {len(pdb_ids)}",
         f"Skipped (no UniProt): {skipped}",
         "",
-        "Enantiomer and epimer groups are written together in one_chiral_flip_groups/.",
-        "pair_type is enantiomer or epimer. Alignment aligns both.",
-        "Enantiomer groups share a UniProt ID and the InChI before /m, and contain both m0 and m1.",
-        "Epimer groups share a classification block, a UniProt ID, and the InChI before /t.",
-        "An E number links ligands when two different S numbers carry that E.",
+        "Each group shares a UniProt id and the InChI before /t, and contains at least one pair.",
+        "An enantiomer pair has both m0 and m1. An epimer pair is one E number on two different S numbers.",
+        "Both kinds stay in one CSV. Each row keeps its tag and its enantiomer or epimer label.",
     ]
     with open(paths.ONE_CHIRAL_FLIP_GROUPING_SUMMARY, "w") as handle:
         handle.write("\n".join(lines) + "\n")
@@ -363,19 +261,11 @@ def run() -> None:
         sys.exit(1)
 
     uniprot_rows, skipped = load_uniprot_rows(paths.FILTERED_ENANTIOMER_WITH_UNIPROT_TXT)
-    epimer_blocks = []
-    enantiomer_ids = set()
-    for block in iter_group_blocks(paths.FILTERED_ENANTIOMERS_TXT):
-        block_enantiomers, block_epimers = split_block(block)
-        enantiomer_ids.update(block_enantiomers)
-        if block_epimers:
-            epimer_blocks.append(block_epimers)
-
-    m_rows = [row for identifier, row in uniprot_rows.items() if identifier in enantiomer_ids]
-    paired, unpaired = group_m_pairs(m_rows)
-    epimer_groups = group_epimers(epimer_blocks, uniprot_rows)
-    group_ids = assign_group_ids(paired, epimer_groups, unpaired)
-    write_outputs(paired, epimer_groups, unpaired, group_ids, skipped)
+    groups = collect_groups(
+        iter_group_blocks(paths.FILTERED_ENANTIOMERS_TXT),
+        uniprot_rows,
+    )
+    write_outputs(groups, skipped)
 
 
 if __name__ == "__main__":

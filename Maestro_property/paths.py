@@ -26,10 +26,8 @@ PAIRED_ENANTIOMERS_DIR = preprocess_paths.ONE_CHIRAL_FLIP_M_PAIRS_DIR
 
 # Inputs from Data/
 DATA_DIR = os.path.join(PROJECT_ROOT, "Data")
-DB_IDS_WITH_M_LAYER = os.path.join(DATA_DIR, "one_chiral_flip_ids.txt")
-FILTERED_ENANTIOMER_WITH_UNIPROT_TXT = os.path.join(
-    DATA_DIR, "chiral_classification_results", "one_chiral_flip_with_uniprot.txt"
-)
+DB_IDS_WITH_M_LAYER = preprocess_paths.DB_IDS_WITH_M_LAYER
+FILTERED_ENANTIOMER_WITH_UNIPROT_TXT = preprocess_paths.FILTERED_ENANTIOMER_WITH_UNIPROT_TXT
 EDIA_STRUCTURE_SCORES_DIR = os.path.join(
     BASE_DIR, "EDIA_analysis", "edia_outputs", "structure_scores"
 )

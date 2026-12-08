@@ -12,7 +12,7 @@ if [[ "${PIPELINE_TEST:-}" == "1" ]]; then
 else
     CIF_DIR="${MMCIF_RENAME:-${DATA_DIR}/mmCIF_rename}"
 fi
-PDB_ID_LIST="${WORK_DIR}/chiral_classification_results/Uniprot_grouping/one_chiral_flip_pdb_ids.txt"
+PDB_ID_LIST="${WORK_DIR}/chiral_classification_results/Uniprot_grouping/grouped_one_chiral_flip_pdb_ids.txt"
 PREPWIZARD_TIMEOUT_LOG="${WORK_DIR}/prepwizard_timeout_pdbids.txt"
 PREPWIZARD_FAILED_LOG="${WORK_DIR}/prepwizard_failed_pdbids.txt"
 

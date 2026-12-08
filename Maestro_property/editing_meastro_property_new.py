@@ -6,7 +6,7 @@ Maestro property editing for aligned enantiomer structures.
 2. Assign Maestro user properties from the paired-enantiomer group CSVs.
 
    Properties written:
-   - s_user_ID: ``{uniprot_id}_{identifier}_{m_layer}`` from the group CSV
+   - s_user_ID: ``{uniprot_id}_{identifier}_{tag}`` from the group CSV
      rows for this group, PDB, and chain. The UniProt field is kept whole,
      including commas when several accessions are listed.
     - s_user_group: group token + InChI hash from the aligned filename
@@ -173,7 +173,6 @@ _GROUP_CSV_COLUMNS = (
     "identifier",
     "pdb_id",
     "chain_id",
-    "m_layer",
     "uniprot_id",
     "inchi_hash",
 )
@@ -181,10 +180,11 @@ _GROUP_CSV_COLUMNS = (
 
 def load_user_ids_by_group(paired_dir: Path) -> dict[GroupStructureKey, list[str]]:
     """
-    Index ``{uniprot_id}_{identifier}_{m_layer}`` by group, InChI hash, PDB, and chain.
+    Index ``{uniprot_id}_{identifier}_{tag}`` by group, InChI hash, PDB, and chain.
 
-    Only enantiomer rows in ``one_chiral_flip_groups/*.csv`` are included. PDB ids are
-    matched case-insensitively. Row order is kept and duplicate ids are dropped.
+    Every row in ``one_chiral_flip_groups/*.csv`` is included. The tag is ``m0``,
+    ``m1``, or an ``S``/``E`` label such as ``S1E1``. PDB ids are matched
+    case-insensitively. Row order is kept and duplicate ids are dropped.
     """
     if not paired_dir.is_dir():
         raise FileNotFoundError(f"Paired enantiomer directory not found: {paired_dir}")
@@ -206,21 +206,19 @@ def load_user_ids_by_group(paired_dir: Path) -> dict[GroupStructureKey, list[str
                 )
                 continue
             for row in reader:
-                if (row.get("pair_type") or "enantiomer").strip() == "epimer":
-                    continue
                 group_id = (row.get("group_id") or "").strip()
                 inchi_hash = (row.get("inchi_hash") or "").strip()
                 pdb_id = (row.get("pdb_id") or "").strip().lower()
                 chain_id = (row.get("chain_id") or "").strip()
                 identifier = (row.get("identifier") or "").strip()
-                m_layer = (row.get("m_layer") or "").strip()
+                tag = (row.get("tag") or row.get("epimer_tag") or row.get("m_layer") or "").strip()
                 uniprot_id = (row.get("uniprot_id") or "").strip()
                 if not all((group_id, inchi_hash, pdb_id, chain_id, identifier, uniprot_id)):
                     n_skipped += 1
                     continue
                 user_id = f"{uniprot_id}_{identifier}"
-                if m_layer:
-                    user_id = f"{user_id}_{m_layer}"
+                if tag:
+                    user_id = f"{user_id}_{tag}"
                 key = (group_id, inchi_hash, pdb_id, chain_id)
                 bucket = by_key.setdefault(key, [])
                 if user_id not in bucket:

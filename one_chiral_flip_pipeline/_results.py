@@ -40,6 +40,10 @@ def _parse_key_value_lines(text: str) -> dict[str, str]:
 def _parse_grouping_summary(text: str) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for line in text.splitlines():
+        m = re.match(r"One-chiral-flip groups:\s*(\d+)\s*\((\d+) entries\)", line)
+        if m:
+            out["one_chiral_flip_groups"] = int(m.group(1))
+            out["one_chiral_flip_entries"] = int(m.group(2))
         m = re.match(r"(?:Paired|M-pair) groups:\s*(\d+)\s*\((\d+) entries\)", line)
         if m:
             out["paired_groups"] = int(m.group(1))
@@ -117,7 +121,7 @@ def _preprocess_result(config: PipelineConfig) -> dict[str, Any]:
         f"Ligand SDF files: {metrics['ligand_sdf_files']}",
         f"Separated SDF files: {metrics['separated_sdf_files']}",
         f"InChI entries: {metrics['inchis_converted']}",
-        f"one_chiral_flip_ids lines: {metrics['db_ids_with_m_layer']}",
+        f"grouped_one_chiral_flip_ligand_ids lines: {metrics['db_ids_with_m_layer']}",
         f"PrepWizard MAE files: {metrics['prepwizard_mae_files']}",
     ]
     if chiral_summary:
@@ -144,7 +148,6 @@ def _alignment_result(config: PipelineConfig) -> dict[str, Any]:
     align = config.stage_dir("Alignment")
     grouping = align.parent / "chiral_classification_results" / "Uniprot_grouping"
     paired = grouping / "one_chiral_flip_groups"
-    single = grouping / "one_chiral_flip_unpaired"
     parsed = align / "one_chiral_flip_parsed_chain"
     aligned = align / "one_chiral_flip_aligned_structures"
     ligand_extract = align / "one_chiral_flip_aligned_ligandextract"
@@ -163,7 +166,6 @@ def _alignment_result(config: PipelineConfig) -> dict[str, Any]:
 
     metrics = {
         "paired_group_csvs": _count_files(paired, "*.csv"),
-        "single_group_csvs": _count_files(single, "*.csv"),
         "parsed_chain_pdbs": _count_files(parsed, "*.pdb"),
         "aligned_pdb_files": _count_files(aligned, "*.pdb"),
         "ligand_extract_sdfs": _count_files(ligand_extract, "*.sdf"),
@@ -173,8 +175,7 @@ def _alignment_result(config: PipelineConfig) -> dict[str, Any]:
     lines = [
         f"Data directory: {align}",
         f"Status: {status}",
-        f"Paired group CSVs: {metrics['paired_group_csvs']}",
-        f"Single group CSVs: {metrics['single_group_csvs']}",
+        f"One-chiral-flip group CSVs: {metrics['paired_group_csvs']}",
         f"Parsed chain PDBs: {metrics['parsed_chain_pdbs']}",
         f"Aligned PDB files: {metrics['aligned_pdb_files']}",
         f"Ligand extract SDFs: {metrics['ligand_extract_sdfs']}",
