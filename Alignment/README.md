@@ -43,7 +43,6 @@ one_chiral_flip_groups/          # one CSV per UniProt + connectivity; tag and s
 grouped_one_chiral_flip_pdb_ids.txt
 grouped_one_chiral_flip_ligand_ids.txt
 group_manifest.tsv
-grouping_summary.txt
 ```
 
 Alignment (`Data/Alignment/`):

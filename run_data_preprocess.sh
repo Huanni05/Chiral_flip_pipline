@@ -147,7 +147,7 @@ fi
 step "Step 1.1c: Classify chiral compounds"
 "$PYTHON" classify_chiral_compounds.py
 
-step "Step 1.2-1.3b: Filter drug-like one-chiral-flip groups and annotate"
+step "Step 1.2-1.3: Filter drug-like one-chiral-flip groups and annotate"
 if [[ "$SKIP_UNIPROT" -eq 1 ]]; then
     "$PYTHON" filter_and_annotate_enantiomers.py --skip-uniprot
 else
@@ -157,7 +157,7 @@ fi
 if [[ "$SKIP_UNIPROT" -eq 1 ]]; then
     step "Step 1.3c: Skipped - grouping needs the UniProt file"
 else
-    step "Step 1.3c: Group one-chiral-flip m-pairs and epimers"
+    step "Step 1.3c: Group one-chiral-flip pairs"
     "$PYTHON" group_one_chiral_flip.py
 fi
 
@@ -183,7 +183,7 @@ echo "  ligand_sdf_structure_from_mmCIF_separated/ step 1.1a"
 echo "  ligand_sdf_structure_from_mmCIF_separated_InChI/ step 1.1b"
 echo "  chiral_classification_results/            steps 1.1c-1.3"
 if [[ "$SKIP_UNIPROT" -eq 0 ]]; then
-    echo "  chiral_classification_results/Uniprot_grouping/  step 1.3b-1.3c"
+    echo "  chiral_classification_results/Uniprot_grouping/  step 1.3c"
 fi
 if [[ "$SKIP_PREPWIZARD" -eq 0 && -n "${SCHRODINGER:-}" ]]; then
     echo "  Enantiomer_pdbstructure_maeformat/        step 1.4"

@@ -51,6 +51,8 @@ EXTRACT_ERROR_LOG = os.path.join(BASE_DIR, "extract_split_procedure_errors.log")
 
 # Step 1.1c — chiral classification
 CHIRAL_RESULTS_DIR = os.path.join(BASE_DIR, "chiral_classification_results")
+# One summary for every Data Preprocess step.
+PREPROCESS_SUMMARY = os.path.join(CHIRAL_RESULTS_DIR, "summary.txt")
 CHIRAL_SDF_DIR = os.path.join(CHIRAL_RESULTS_DIR, "sdf")
 DRUG_LIKENESS_DIR = os.path.join(CHIRAL_SDF_DIR, "Drug_likeness_evaluation")
 
@@ -63,15 +65,15 @@ ONE_CHIRAL_FLIP_PAIR_REPRESENTATIVE_SDF = os.path.join(
     CHIRAL_SDF_DIR, "one_chiral_flip_pair_representative.sdf"
 )
 
-# Step 1.2–1.3 — drug-like one-chiral-flip set. Constant names stay so Alignment can import them.
-FILTERED_ENANTIOMER_STRUCTURE_SDF = os.path.join(
+# Step 1.2–1.3 — drug-like one-chiral-flip set.
+FILTERED_ONE_CHIRAL_FLIP_STRUCTURE_SDF = os.path.join(
     DRUG_LIKENESS_DIR, "filtered_one_chiral_flip_structure.sdf"
 )
-FILTERED_ENANTIOMER_REPRESENTATIVE_SDF = os.path.join(
+FILTERED_ONE_CHIRAL_FLIP_REPRESENTATIVE_SDF = os.path.join(
     DRUG_LIKENESS_DIR, "filtered_one_chiral_flip_representative.sdf"
 )
-FILTERED_ENANTIOMERS_TXT = os.path.join(CHIRAL_RESULTS_DIR, "filtered_one_chiral_flip.txt")
-FILTERED_ENANTIOMER_WITH_UNIPROT_TXT = os.path.join(
+FILTERED_ONE_CHIRAL_FLIP_TXT = os.path.join(CHIRAL_RESULTS_DIR, "filtered_one_chiral_flip.txt")
+FILTERED_ONE_CHIRAL_FLIP_WITH_UNIPROT_TXT = os.path.join(
     CHIRAL_RESULTS_DIR, "filtered_one_chiral_flip_with_uniprot.txt"
 )
 
@@ -79,22 +81,20 @@ FILTERED_ENANTIOMER_WITH_UNIPROT_TXT = os.path.join(
 ALIGNMENT_DIR_DATA = os.path.join(BASE_DIR, "Alignment")
 UNIPROT_GROUPING_DIR = os.path.join(CHIRAL_RESULTS_DIR, "Uniprot_grouping")
 ONE_CHIRAL_FLIP_GROUPS_DIR = os.path.join(UNIPROT_GROUPING_DIR, "one_chiral_flip_groups")
-ONE_CHIRAL_FLIP_M_PAIRS_DIR = ONE_CHIRAL_FLIP_GROUPS_DIR
 # No longer written. Kept so older imports still resolve.
 ONE_CHIRAL_FLIP_UNPAIRED_DIR = os.path.join(UNIPROT_GROUPING_DIR, "one_chiral_flip_unpaired")
 ONE_CHIRAL_FLIP_GROUP_MANIFEST = os.path.join(UNIPROT_GROUPING_DIR, "group_manifest.tsv")
-ONE_CHIRAL_FLIP_GROUPING_SUMMARY = os.path.join(UNIPROT_GROUPING_DIR, "grouping_summary.txt")
-ONE_CHIRAL_FLIP_PDB_IDS = os.path.join(
+# Grouping counts are a section of the shared preprocess summary.
+ONE_CHIRAL_FLIP_GROUPING_SUMMARY = PREPROCESS_SUMMARY
+GROUPED_ONE_CHIRAL_FLIP_PDB_IDS = os.path.join(
     UNIPROT_GROUPING_DIR, "grouped_one_chiral_flip_pdb_ids.txt"
 )
-# Step 1.3b — ligand ids for structures that were written into a group.
-DB_IDS_WITH_M_LAYER = os.path.join(
+GROUPED_ONE_CHIRAL_FLIP_LIGAND_IDS = os.path.join(
     UNIPROT_GROUPING_DIR, "grouped_one_chiral_flip_ligand_ids.txt"
 )
 ONE_CHIRAL_FLIP_PARSED_CHAIN_DIR = os.path.join(
     ALIGNMENT_DIR_DATA, "one_chiral_flip_parsed_chain"
 )
-ONE_CHIRAL_FLIP_M_PARSED_CHAIN_DIR = ONE_CHIRAL_FLIP_PARSED_CHAIN_DIR
 
 # Step 1.4 — protein preparation
 MAE_OUTPUT_DIR = os.path.join(BASE_DIR, "Enantiomer_pdbstructure_maeformat")
@@ -116,3 +116,52 @@ def ensure_parent_dir(path):
     parent = os.path.dirname(path)
     if parent:
         os.makedirs(parent, exist_ok=True)
+
+
+_SUMMARY_ORDER = (
+    "=== InChI conversion summary ===",
+    "=== Chiral Compound Classification Summary ===",
+    "=== One-chiral-flip drug-likeness filter, Uniprot ID mapping ===",
+    "=== One-chiral-flip grouping summary ===",
+)
+
+
+def _summary_sections(text):
+    sections = []
+    header = None
+    body = []
+    for line in text.splitlines():
+        if line.startswith("=== ") and line.endswith(" ==="):
+            if header is not None:
+                sections.append((header, body))
+            header = line
+            body = [line]
+        elif header is not None:
+            body.append(line)
+    if header is not None:
+        sections.append((header, body))
+    return sections
+
+
+def write_summary_section(lines):
+    """Replace one section of the Data Preprocess summary and keep the others."""
+    header = lines[0]
+    ensure_parent_dir(PREPROCESS_SUMMARY)
+    existing = ""
+    if os.path.isfile(PREPROCESS_SUMMARY):
+        with open(PREPROCESS_SUMMARY, "r") as handle:
+            existing = handle.read()
+    stored = {name: body for name, body in _summary_sections(existing)}
+    stored[header] = list(lines)
+    bodies = [stored[name] for name in _SUMMARY_ORDER if name in stored]
+    if header not in _SUMMARY_ORDER:
+        bodies.append(stored[header])
+    bodies.extend(
+        body
+        for name, body in _summary_sections(existing)
+        if name not in _SUMMARY_ORDER and name != header
+    )
+    chunks = ["\n".join(body).strip("\n") for body in bodies]
+    with open(PREPROCESS_SUMMARY, "w") as handle:
+        handle.write("\n\n".join(chunks) + "\n")
+    return PREPROCESS_SUMMARY

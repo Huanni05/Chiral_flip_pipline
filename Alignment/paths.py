@@ -16,9 +16,9 @@ IS_TEST = preprocess_paths.IS_TEST
 
 ALIGNMENT_DIR_DATA = preprocess_paths.ALIGNMENT_DIR_DATA
 
-FILTERED_ENANTIOMER_WITH_UNIPROT_TXT = preprocess_paths.FILTERED_ENANTIOMER_WITH_UNIPROT_TXT
+FILTERED_ONE_CHIRAL_FLIP_WITH_UNIPROT_TXT = preprocess_paths.FILTERED_ONE_CHIRAL_FLIP_WITH_UNIPROT_TXT
 PREPWIZARD_OUTPUT_DIR = preprocess_paths.PREPWIZARD_OUTPUT_DIR
-ONE_CHIRAL_FLIP_PDB_IDS = preprocess_paths.ONE_CHIRAL_FLIP_PDB_IDS
+GROUPED_ONE_CHIRAL_FLIP_PDB_IDS = preprocess_paths.GROUPED_ONE_CHIRAL_FLIP_PDB_IDS
 
 # One CSV per UniProt id and InChI before /t. tag and stereo_label are on each row.
 PAIRED_ENANTIOMERS_DIR = preprocess_paths.ONE_CHIRAL_FLIP_GROUPS_DIR
@@ -33,7 +33,7 @@ ALIGNED_STRUCTURES_DIR = os.path.join(ALIGNMENT_DIR_DATA, "one_chiral_flip_align
 LIGAND_EXTRACT_DIR = os.path.join(ALIGNMENT_DIR_DATA, "one_chiral_flip_aligned_ligandextract")
 LIGAND_EXTRACT_LOG = os.path.join(ALIGNMENT_DIR_DATA, "ligand_extractor_prep_errors.log")
 
-DB_IDS_WITH_M_LAYER = preprocess_paths.DB_IDS_WITH_M_LAYER
+GROUPED_ONE_CHIRAL_FLIP_LIGAND_IDS = preprocess_paths.GROUPED_ONE_CHIRAL_FLIP_LIGAND_IDS
 
 
 def ensure_dir(path):

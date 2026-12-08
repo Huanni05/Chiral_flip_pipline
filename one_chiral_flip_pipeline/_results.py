@@ -37,6 +37,18 @@ def _parse_key_value_lines(text: str) -> dict[str, str]:
     return result
 
 
+def _summary_section(text: str | None, header: str) -> str | None:
+    if not text or header not in text:
+        return None
+    lines = text[text.find(header):].splitlines()
+    kept = [lines[0]]
+    for line in lines[1:]:
+        if line.startswith("=== ") and line.endswith(" ==="):
+            break
+        kept.append(line)
+    return "\n".join(kept).strip() + "\n"
+
+
 def _parse_grouping_summary(text: str) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for line in text.splitlines():
@@ -87,15 +99,17 @@ def _preprocess_result(config: PipelineConfig) -> dict[str, Any]:
     chiral_dir = Path(p.CHIRAL_RESULTS_DIR)
     prep_dir = Path(p.PREPWIZARD_OUTPUT_DIR)
 
-    inchi_summary = _read_text(Path(p.TIMER_DIR) / "summary_sdf_to_inchi.txt")
     chiral_summary = _read_text(chiral_dir / "summary.txt")
-    db_ids = Path(p.DB_IDS_WITH_M_LAYER)
+    inchi_summary = _summary_section(chiral_summary, "=== InChI conversion summary ===")
+    if inchi_summary is None:
+        inchi_summary = _read_text(Path(p.TIMER_DIR) / "summary_sdf_to_inchi.txt")
+    db_ids = Path(p.GROUPED_ONE_CHIRAL_FLIP_LIGAND_IDS)
 
     checks = [
         ("ligand_sdfs", ligand_sdf.is_dir() and _count_files(ligand_sdf, "*.sdf") > 0),
         ("inchis", (inchi_dir / "all_inchis_dict.txt").is_file()),
         ("chiral_classification", chiral_summary is not None),
-        ("filtered_enantiomers", Path(p.FILTERED_ENANTIOMER_WITH_UNIPROT_TXT).is_file()),
+        ("filtered_one_chiral_flip", Path(p.FILTERED_ONE_CHIRAL_FLIP_WITH_UNIPROT_TXT).is_file()),
         ("db_ids", db_ids.is_file()),
         ("prepwizard", prep_dir.is_dir() and _count_files(prep_dir, "*_prepped.mae") > 0),
     ]
@@ -105,7 +119,7 @@ def _preprocess_result(config: PipelineConfig) -> dict[str, Any]:
         "ligand_sdf_files": _count_files(ligand_sdf, "*.sdf"),
         "separated_sdf_files": _count_files(separated, "*.sdf"),
         "inchis_converted": _line_count(inchi_dir / "all_inchis_dict.txt"),
-        "db_ids_with_m_layer": _line_count(db_ids),
+        "grouped_ligand_ids": _line_count(db_ids),
         "prepwizard_mae_files": _count_files(prep_dir, "*_prepped.mae"),
         "prepwizard_timeouts": _line_count(Path(p.PREPWIZARD_TIMEOUT_LOG)),
         "prepwizard_failures": _line_count(Path(p.PREPWIZARD_FAILED_LOG)),
@@ -121,7 +135,7 @@ def _preprocess_result(config: PipelineConfig) -> dict[str, Any]:
         f"Ligand SDF files: {metrics['ligand_sdf_files']}",
         f"Separated SDF files: {metrics['separated_sdf_files']}",
         f"InChI entries: {metrics['inchis_converted']}",
-        f"grouped_one_chiral_flip_ligand_ids lines: {metrics['db_ids_with_m_layer']}",
+        f"grouped_one_chiral_flip_ligand_ids lines: {metrics['grouped_ligand_ids']}",
         f"PrepWizard MAE files: {metrics['prepwizard_mae_files']}",
     ]
     if chiral_summary:
@@ -151,9 +165,14 @@ def _alignment_result(config: PipelineConfig) -> dict[str, Any]:
     parsed = align / "one_chiral_flip_parsed_chain"
     aligned = align / "one_chiral_flip_aligned_structures"
     ligand_extract = align / "one_chiral_flip_aligned_ligandextract"
-    grouping_summary_path = grouping / "grouping_summary.txt"
-
-    grouping_text = _read_text(grouping_summary_path)
+    summary_path = align.parent / "chiral_classification_results" / "summary.txt"
+    grouping_text = _summary_section(
+        _read_text(summary_path),
+        "=== One-chiral-flip grouping summary ===",
+    )
+    if grouping_text is None:
+        summary_path = grouping / "grouping_summary.txt"
+        grouping_text = _read_text(summary_path)
     grouping = _parse_grouping_summary(grouping_text) if grouping_text else {}
 
     checks = [
@@ -193,7 +212,7 @@ def _alignment_result(config: PipelineConfig) -> dict[str, Any]:
             "paired_enantiomers": str(paired),
             "aligned_structures": str(aligned),
             "ligand_extract": str(ligand_extract),
-            "grouping_summary": str(grouping_summary_path),
+            "grouping_summary": str(summary_path),
         },
         "text": "\n".join(lines),
     }

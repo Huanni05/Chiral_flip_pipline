@@ -287,17 +287,10 @@ def write_representative_sdf(groups, mol_lookup, out_path):
     )
 
 def write_summary(total, no_stereo, undefined, processed, groups, seconds):
-    enantiomer = epimer = 0
-    for group in groups:
-        for _key, inchi in group["members"]:
-            if group["center_counts"][inchi] > 1:
-                epimer += 1
-            else:
-                enantiomer += 1
-
     def share(count):
         return "0.00%" if total == 0 else f"{count / total * 100:.2f}%"
 
+    entries = sum(len(group["members"]) for group in groups)
     lines = [
         "=== Chiral Compound Classification Summary ===",
         "",
@@ -306,18 +299,14 @@ def write_summary(total, no_stereo, undefined, processed, groups, seconds):
         f"Entries with undefined stereo: {undefined}, {share(undefined)}",
         f"Entries processed for grouping: {processed}, {share(processed)}",
         "",
-        f"One-chiral-flip groups: {len(groups)} ({enantiomer + epimer} entries)",
-        f"Enantiomer entries: {enantiomer}",
-        f"Epimer entries: {epimer}",
+        f"One-chiral-flip groups: {len(groups)} ({entries} entries)",
         "",
         f"Total script execution time: {timedelta(seconds=int(seconds))}",
     ]
     print("\n=== Summary ===")
     for line in lines:
         print(line)
-    summary_path = os.path.join(output_dir, "summary.txt")
-    with open(summary_path, "w") as handle:
-        handle.write("\n".join(lines) + "\n")
+    summary_path = paths.write_summary_section(lines)
     print(f"\nSummary written to: {summary_path}")
 
 

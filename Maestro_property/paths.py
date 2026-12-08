@@ -22,12 +22,12 @@ GROUP_MANIFEST = preprocess_paths.ONE_CHIRAL_FLIP_GROUP_MANIFEST
 
 # Aligned structures from the Alignment stage
 ALIGNED_STRUCTURES_DIR = os.path.join(BASE_DIR, "Alignment", "one_chiral_flip_aligned_structures")
-PAIRED_ENANTIOMERS_DIR = preprocess_paths.ONE_CHIRAL_FLIP_M_PAIRS_DIR
+PAIRED_ENANTIOMERS_DIR = preprocess_paths.ONE_CHIRAL_FLIP_GROUPS_DIR
 
 # Inputs from Data/
 DATA_DIR = os.path.join(PROJECT_ROOT, "Data")
-DB_IDS_WITH_M_LAYER = preprocess_paths.DB_IDS_WITH_M_LAYER
-FILTERED_ENANTIOMER_WITH_UNIPROT_TXT = preprocess_paths.FILTERED_ENANTIOMER_WITH_UNIPROT_TXT
+GROUPED_ONE_CHIRAL_FLIP_LIGAND_IDS = preprocess_paths.GROUPED_ONE_CHIRAL_FLIP_LIGAND_IDS
+FILTERED_ONE_CHIRAL_FLIP_WITH_UNIPROT_TXT = preprocess_paths.FILTERED_ONE_CHIRAL_FLIP_WITH_UNIPROT_TXT
 EDIA_STRUCTURE_SCORES_DIR = os.path.join(
     BASE_DIR, "EDIA_analysis", "edia_outputs", "structure_scores"
 )

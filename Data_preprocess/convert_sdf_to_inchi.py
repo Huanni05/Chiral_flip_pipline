@@ -10,13 +10,8 @@ start_time = time.time()
 input_dir = paths.SEPARATED_SDF_DIR
 output_dir = paths.INCHI_DIR
 output_json = paths.ALL_INCHIS_DICT
-summary_dir = paths.TIMER_DIR
-summary_file = os.path.join(summary_dir, "summary_sdf_to_inchi.txt")
-
 if not os.path.exists(output_dir):
     os.makedirs(output_dir)
-if not os.path.exists(summary_dir):
-    os.makedirs(summary_dir)
 
 cofactors = {
     "Ascorbic acid": ["ASC", "UU3"],
@@ -204,6 +199,8 @@ print(f"\nTotal script execution time: {readable_time}")
 
 # Persist summary to timer directory
 summary_lines = [
+    "=== InChI conversion summary ===",
+    "",
     f"Total separated SDF files: {summary_stats.get('total_separated_files', 0)}",
     f"Total molecules merged: {summary_stats.get('total_mols_merged', 0)}",
     f"Failed to merge: {summary_stats.get('failed_to_merge_count', 0)}",
@@ -219,6 +216,4 @@ summary_lines = [
 for line in summary_lines:
     print(line)
 
-with open(summary_file, "w") as f:
-    f.write("\n".join(summary_lines))
-print(f"Summary written to {summary_file}")
+print(f"Summary written to {paths.write_summary_section(summary_lines)}")

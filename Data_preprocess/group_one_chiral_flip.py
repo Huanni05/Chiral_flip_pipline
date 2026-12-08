@@ -205,7 +205,42 @@ def write_member_csv(path: str, group: dict) -> None:
             )
 
 
-def write_outputs(groups: list[dict], skipped: int) -> None:
+def missing_tag_count(groups: list[dict]) -> int:
+    """Grouped ligands that have no identifier tag."""
+    seen = set()
+    missing = 0
+    for group in groups:
+        for member in group["members"]:
+            identifier = member["identifier"]
+            if identifier in seen:
+                continue
+            seen.add(identifier)
+            if not (member.get("tag") or "").strip():
+                missing += 1
+    return missing
+
+
+def write_ligand_ids(groups: list[dict]) -> int:
+    """One id per grouped ligand. The suffix is that ligand's tag."""
+    seen = set()
+    ligand_ids = []
+    for group in groups:
+        for member in group["members"]:
+            identifier = member["identifier"]
+            if identifier in seen:
+                continue
+            seen.add(identifier)
+            tag = (member.get("tag") or "").strip()
+            ligand_ids.append(f"{identifier}_{tag}" if tag else identifier)
+    ligand_ids.sort()
+    paths.ensure_parent_dir(paths.GROUPED_ONE_CHIRAL_FLIP_LIGAND_IDS)
+    with open(paths.GROUPED_ONE_CHIRAL_FLIP_LIGAND_IDS, "w") as handle:
+        for ligand_id in ligand_ids:
+            handle.write(ligand_id + "\n")
+    return len(ligand_ids)
+
+
+def write_outputs(groups: list[dict]) -> None:
     _clear_csvs(paths.ONE_CHIRAL_FLIP_GROUPS_DIR)
     _remove_stale_csvs(paths.ONE_CHIRAL_FLIP_UNPAIRED_DIR)
     paths.ensure_parent_dir(paths.ONE_CHIRAL_FLIP_GROUP_MANIFEST)
@@ -229,43 +264,44 @@ def write_outputs(groups: list[dict], skipped: int) -> None:
             handle.write("\t".join(row) + "\n")
 
     pdb_ids = {member["pdb_id"] for group in groups for member in group["members"]}
-    paths.ensure_parent_dir(paths.ONE_CHIRAL_FLIP_PDB_IDS)
-    with open(paths.ONE_CHIRAL_FLIP_PDB_IDS, "w") as handle:
+    paths.ensure_parent_dir(paths.GROUPED_ONE_CHIRAL_FLIP_PDB_IDS)
+    with open(paths.GROUPED_ONE_CHIRAL_FLIP_PDB_IDS, "w") as handle:
         for pdb_id in sorted(pdb_ids):
             handle.write(pdb_id + "\n")
+    n_ligand_ids = write_ligand_ids(groups)
 
     entries = sum(len(group["members"]) for group in groups)
     lines = [
         "=== One-chiral-flip grouping summary ===",
         f"One-chiral-flip groups: {len(groups)} ({entries} entries)",
-        f"PDB ids to prepare: {len(pdb_ids)}",
-        f"Skipped (no UniProt): {skipped}",
+        f"Unique PDB IDs after UniProt grouping (PDB ids to prepare): {len(pdb_ids)}",
+        f"Structures missing an identifier tag: {missing_tag_count(groups)}",
         "",
         "Each group shares a UniProt id and the InChI before /t, and contains at least one pair.",
         "An enantiomer pair has both m0 and m1. An epimer pair is one E number on two different S numbers.",
         "Both kinds stay in one CSV. Each row keeps its tag and its enantiomer or epimer label.",
     ]
-    with open(paths.ONE_CHIRAL_FLIP_GROUPING_SUMMARY, "w") as handle:
-        handle.write("\n".join(lines) + "\n")
     for line in lines:
         print(line)
-    print(f"Wrote {paths.ONE_CHIRAL_FLIP_PDB_IDS}")
+    print(f"Summary written to: {paths.write_summary_section(lines)}")
+    print(f"Wrote {paths.GROUPED_ONE_CHIRAL_FLIP_PDB_IDS}")
+    print(f"Wrote {n_ligand_ids} IDs to {paths.GROUPED_ONE_CHIRAL_FLIP_LIGAND_IDS}")
 
 
 def run() -> None:
-    if not os.path.isfile(paths.FILTERED_ENANTIOMER_WITH_UNIPROT_TXT):
-        print(f"Error: input not found: {paths.FILTERED_ENANTIOMER_WITH_UNIPROT_TXT}", file=sys.stderr)
+    if not os.path.isfile(paths.FILTERED_ONE_CHIRAL_FLIP_WITH_UNIPROT_TXT):
+        print(f"Error: input not found: {paths.FILTERED_ONE_CHIRAL_FLIP_WITH_UNIPROT_TXT}", file=sys.stderr)
         sys.exit(1)
-    if not os.path.isfile(paths.FILTERED_ENANTIOMERS_TXT):
-        print(f"Error: input not found: {paths.FILTERED_ENANTIOMERS_TXT}", file=sys.stderr)
+    if not os.path.isfile(paths.FILTERED_ONE_CHIRAL_FLIP_TXT):
+        print(f"Error: input not found: {paths.FILTERED_ONE_CHIRAL_FLIP_TXT}", file=sys.stderr)
         sys.exit(1)
 
-    uniprot_rows, skipped = load_uniprot_rows(paths.FILTERED_ENANTIOMER_WITH_UNIPROT_TXT)
+    uniprot_rows, _skipped = load_uniprot_rows(paths.FILTERED_ONE_CHIRAL_FLIP_WITH_UNIPROT_TXT)
     groups = collect_groups(
-        iter_group_blocks(paths.FILTERED_ENANTIOMERS_TXT),
+        iter_group_blocks(paths.FILTERED_ONE_CHIRAL_FLIP_TXT),
         uniprot_rows,
     )
-    write_outputs(groups, skipped)
+    write_outputs(groups)
 
 
 if __name__ == "__main__":
