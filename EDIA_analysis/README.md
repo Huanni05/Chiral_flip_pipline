@@ -50,5 +50,3 @@ cache/{pdb}/                                 # official mmCIF and structure-fact
 ## After scoring
 
 [`lookup_edia_scores.py`](lookup_edia_scores.py) matches each paired-enantiomer user id to `EDIAm` in the structure-score CSVs and writes `Data/EDIA_analysis/user_id_ediam.csv`.
-
-[`access_EDIA.py`](access_EDIA.py) is the earlier proteins.plus route. It submits the same PDB codes to the EDIA REST service instead of running the local binary.
