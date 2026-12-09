@@ -255,11 +255,11 @@ def write_outputs(groups: list[dict]) -> None:
             group,
         )
         manifest_rows.append(
-            (group["group_id"], "one_chiral_flip", group["uniprot_id"], group["inchi_hash"])
+            (group["group_id"], group["uniprot_id"], group["inchi_hash"])
         )
 
     with open(paths.ONE_CHIRAL_FLIP_GROUP_MANIFEST, "w") as handle:
-        handle.write("group_id\tkind\tuniprot_id\tinchi_hash\n")
+        handle.write("group_id\tuniprot_id\tinchi_hash\n")
         for row in manifest_rows:
             handle.write("\t".join(row) + "\n")
 
