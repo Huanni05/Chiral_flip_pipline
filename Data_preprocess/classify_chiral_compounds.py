@@ -158,32 +158,24 @@ def collect_flip_groups(inchi_dict):
             undefined += 1
             continue
         by_connectivity[inchi.split("/t")[0]].append((key, inchi))
-
     groups = []
     for members in by_connectivity.values():
         by_inchi = defaultdict(list)
         for key, inchi in members:
             by_inchi[inchi].append(key)
-        if len(by_inchi) < 2:
-            continue
-        if not all(has_only_absolute_stereo(inchi) for inchi in by_inchi):
-            continue
-
         reps = []
-        comparable = True
         for inchi, keys in by_inchi.items():
+            if not has_only_absolute_stereo(inchi):
+                continue
             signs = normalized_sign_map(inchi)
             if signs is None:
-                comparable = False
-                break
+                continue
             reps.append({"inchi": inchi, "keys": keys, "n_centers": len(signs)})
-        if not comparable:
+        if len(reps) < 2:
             continue
-
         linked = one_center_links(reps)
         if not linked:
             continue
-
         member_indexes = []
         link_indexes = []
         for component, links in linked:
@@ -202,7 +194,6 @@ def collect_flip_groups(inchi_dict):
                 },
             }
         )
-
     print(f"One-chiral-flip groups: {len(groups)}")
     return groups, no_stereo, undefined, len(inchi_dict) - no_stereo - undefined
 

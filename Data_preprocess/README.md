@@ -42,7 +42,7 @@ A one-chiral-flip pair is two stereoisomers of the same connectivity that differ
 - A missing `/m` also leaves every `/t` sign unchanged. It is not given the label `m0`.
 - Any other `/m` value is not compared.
 
-`/s1` or a missing `/s` layer is accepted. `/s2` and `/s3` are not compared.
+`/s1` or a missing `/s` layer is accepted. `/s2` and `/s3` are not compared. An InChI that is not absolute, or whose signs cannot be read, is left out. The other stereoisomers of that connectivity can still form a group.
 
 A ligand name looks like `1bnm_AL8_A_555`: PDB id, ligand residue name, chain, residue number. The examples below are rows from this dataset. In the output files the columns are separated by tabs. Long InChIs are shown from `/t` onward; the full string is in the cited file.
 
