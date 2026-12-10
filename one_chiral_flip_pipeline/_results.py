@@ -52,7 +52,10 @@ def _summary_section(text: str | None, header: str) -> str | None:
 def _parse_grouping_summary(text: str) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for line in text.splitlines():
-        m = re.match(r"One-chiral-flip groups:\s*(\d+)\s*\((\d+) entries\)", line)
+        m = re.match(
+            r"One-chiral-flip groups(?: after UniProt ID grouping)?:\s*(\d+)\s*\((\d+) entries\)",
+            line,
+        )
         if m:
             out["one_chiral_flip_groups"] = int(m.group(1))
             out["one_chiral_flip_entries"] = int(m.group(2))

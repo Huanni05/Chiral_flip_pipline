@@ -273,7 +273,7 @@ def write_outputs(groups: list[dict]) -> None:
     entries = sum(len(group["members"]) for group in groups)
     lines = [
         "=== One-chiral-flip grouping summary ===",
-        f"One-chiral-flip groups: {len(groups)} ({entries} entries)",
+        f"One-chiral-flip groups after UniProt ID grouping: {len(groups)} ({entries} entries)",
         f"Unique PDB IDs after UniProt grouping (PDB ids to prepare): {len(pdb_ids)}",
         f"Structures missing an identifier tag: {missing_tag_count(groups)}",
         "",
